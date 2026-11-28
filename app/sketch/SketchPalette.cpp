@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #include "SketchPalette.hpp"
-#include "framework/ToolbarPins.hpp"
 
 #include <QSettings>
 #include <QAction>
@@ -35,6 +34,7 @@
 
 #include "../framework/CommandLayout.hpp"
 #include "../framework/ChromeStyle.hpp"
+#include "../framework/ToolbarPins.hpp"
 #include "../framework/Command.hpp"
 #include "../framework/GlassCard.hpp"
 #include "../framework/NoticeLevel.hpp"

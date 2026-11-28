@@ -1347,6 +1347,7 @@ private:
   QToolButton* m_analysisChip = nullptr;
   void updateProfileOperations(); // PureCAD: Graphics › Profile operations
   QFrame* m_profileBar = nullptr;
+  QFrame* m_searchRow = nullptr; // PureCAD: Layout › search results in the ribbon
   QTabBar* m_viewTabBar = nullptr;      // PureCAD: Layout › Design tabs
   QComboBox* m_viewSwitcher = nullptr;
   QStringList m_viewTabKeys;

@@ -52,6 +52,9 @@ public:
 
 signals:
   void chosen(const QString& commandId);
+  // PureCAD: what the search lists (its first commands), for Preferences ›
+  // Layout › Show search results in the ribbon; empty once it closes.
+  void resultsListed(const QStringList& commandIds);
 
 protected:
   bool eventFilter(QObject* watched, QEvent* event) override;

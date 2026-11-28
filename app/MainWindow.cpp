@@ -1079,6 +1079,46 @@ MainWindow::MainWindow(bool demo, QWidget* parent, bool nativeUi)
   m_versionWatermark = new VersionWatermark(m_viewer);
   m_search = new CommandSearch(*m_registry, this);
   connect(m_search, &CommandSearch::chosen, this, &MainWindow::trigger, Qt::QueuedConnection);
+  // PureCAD: Preferences › Layout › Show search results in the ribbon: what
+  // the search finds as buttons in a row under the toolbar while it is open.
+  connect(m_search, &CommandSearch::resultsListed, this, [this](const QStringList& ids) {
+    const bool wanted = !ids.isEmpty() && QSettings().value(QStringLiteral("layout/searchResultsInRibbon"), false).toBool();
+    if (!wanted) {
+      if (m_searchRow != nullptr) m_searchRow->hide();
+      return;
+    }
+    if (m_searchRow == nullptr) {
+      m_searchRow = new QFrame(m_viewer);
+      m_searchRow->setObjectName(QStringLiteral("ribbonSearchResults"));
+      new QHBoxLayout(m_searchRow);
+    }
+    auto* row = static_cast<QHBoxLayout*>(m_searchRow->layout());
+    row->setContentsMargins(6, 4, 6, 4);
+    row->setSpacing(2);
+    while (QLayoutItem* item = row->takeAt(0)) {
+      delete item->widget();
+      delete item;
+    }
+    for (const QString& id : ids) {
+      QAction* action = m_registry->action(id);
+      if (action == nullptr) continue;
+      auto* button = new QToolButton(m_searchRow);
+      button->setDefaultAction(action);
+      button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+      button->setIconSize(QSize(24, 24));
+      button->setAutoRaise(true);
+      button->setObjectName(QStringLiteral("searchResult_") + id);
+      row->addWidget(button);
+    }
+    const bool dark = isDarkTheme();
+    m_searchRow->setStyleSheet(QStringLiteral("QFrame#ribbonSearchResults { background: %1; border: 1px solid %2; border-radius: 10px; }")
+                                   .arg(dark ? QStringLiteral("#2a313b") : QStringLiteral("#ffffff"),
+                                        dark ? QStringLiteral("#46505e") : QStringLiteral("#c9d0da")));
+    m_searchRow->adjustSize();
+    m_searchRow->move(std::max(8, (m_viewer->width() - m_searchRow->width()) / 2), m_viewer->overlayInsets().top() + 8);
+    m_searchRow->show();
+    m_searchRow->raise();
+  });
   m_search->setModeHint([this](const CommandDef& def) { return modeHint(def); });
   // Each result's place on the toolbar or in the menu bar (mitcad#1983).
   m_search->setMenuCaption(menuCaption);
