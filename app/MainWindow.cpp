@@ -10149,6 +10149,7 @@ bool MainWindow::installDocument(const QString& label, const QString& path, cons
   m_recoveredDigest.reset();
   m_filePath = path;
   m_documentName.clear();
+  restoreViewTabs(); // PureCAD: Reopen a design's views
   m_versionBase.reset();
   m_renamedFrom.clear();
   m_projectDir.clear();

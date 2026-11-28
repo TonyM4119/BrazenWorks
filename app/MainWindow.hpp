@@ -71,6 +71,8 @@ class QStackedWidget;
 class QTimer;
 class QFrame;
 class QToolButton;
+class QComboBox;
+class QTabBar;
 
 namespace mitcad {
 class CommandRegistry;
@@ -202,6 +204,11 @@ class MainWindow : public QMainWindow, public SketchHost, public DocumentHost {
 public:
   // PureCAD: Design › Update changed links when a tab comes back.
   void checkLinksOnReturn() { checkLinkedFiles(); }
+  // PureCAD: the design's views as tabs over the view (MainWindowViewTabs.cpp).
+  void updateViewTabs();
+  void noteViewOpened();
+  void restoreViewTabs();
+  QString currentViewKey() const;
   // PureCAD: Layout › Remember each design's toolbar tab (off: a design shown
   // takes the tab of the one before) and Keep dialogs and tools open when
   // switching designs (off: the one left closes its command).
@@ -1335,6 +1342,9 @@ private:
   QToolButton* m_analysisChip = nullptr;
   void updateProfileOperations(); // PureCAD: Graphics › Profile operations
   QFrame* m_profileBar = nullptr;
+  QTabBar* m_viewTabBar = nullptr;      // PureCAD: Layout › Design tabs
+  QComboBox* m_viewSwitcher = nullptr;
+  QStringList m_viewTabKeys;
   void checkBodies(const std::vector<BodyDisplay>& bodies); // PureCAD: Design › Full kernel check
   QSet<quintptr> m_checkedShapes;
   std::unique_ptr<CommandDef> m_invertedJoint; // PureCAD: Design › Invert joint selection order

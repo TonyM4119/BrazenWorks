@@ -297,6 +297,7 @@ bool MainWindow::leavesDrawing(const CommandDef& def) {
 
 void MainWindow::updateDrawingChrome() {
   const bool open = drawingOpen();
+  noteViewOpened(); // PureCAD: the view tabs follow
   // The model's idle hint ("Create a sketch to start modelling…") says
   // nothing about the drawing: it goes; a warning or an error stays, and
   // the drawing's own messages come in the same place (mitcad#1008).

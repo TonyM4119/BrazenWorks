@@ -2164,6 +2164,7 @@ endif()
 # in the Docked layout.
 target_sources(mitcad PRIVATE view/NavigationBar.cpp view/NavigationBar.hpp MainWindowNavigationBar.cpp)
 target_sources(mitcad PRIVATE MainWindowLayout.cpp) # fork: Preferences › Layout applied
+target_sources(mitcad PRIVATE MainWindowViewTabs.cpp) # PureCAD: Layout › Design tabs (view tabs)
 
 # The message band and the session's message history (mitcad#1042,
 # docs/ui-conventions.md "The message band"): what the band shows of the
