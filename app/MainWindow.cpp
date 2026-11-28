@@ -4636,7 +4636,10 @@ void MainWindow::followAnalyses() {
     return; // the panel shows its own section until it closes
   }
   // The shown analysis' plane at the marker; none when its plane is gone.
-  const QJsonValue plane = m_snapshot.shownAnalysis().value(QStringLiteral("section"));
+  // PureCAD: with several shown, the first that has a plane.
+  const QJsonValue plane = m_snapshot.shownAnalysis([](const QJsonObject& a) {
+                                       return a.value(QStringLiteral("section")).isObject();
+                                     }).value(QStringLiteral("section"));
   setSection(plane.isObject() ? plane : QJsonValue());
   // A shown Print Analysis' overhangs and thin walls (mitcad#620).
   followPrintAnalysis();
@@ -4644,7 +4647,9 @@ void MainWindow::followAnalyses() {
 }
 
 bool MainWindow::sectionShown() const {
-  return m_snapshot.shownAnalysis().value(QStringLiteral("type")).toString() == QStringLiteral("section");
+  return !m_snapshot.shownAnalysis([](const QJsonObject& a) {
+            return a.value(QStringLiteral("type")).toString() == QStringLiteral("section");
+          }).isEmpty();
 }
 
 bool MainWindow::sketchShown() const {

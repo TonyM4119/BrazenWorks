@@ -229,7 +229,7 @@ void MainWindow::showPrintOverlay(const QJsonObject& overlay) {
 }
 
 void MainWindow::followPrintAnalysis() {
-  const QJsonObject shown = m_snapshot.shownAnalysis();
+  const QJsonObject shown = m_snapshot.shownAnalysis([](const QJsonObject& a) { return drawnOverBodies(a); }); // PureCAD
   const bool drawn = drawnOverBodies(shown);
   // The analysis as the model lists it (its settings, its error), the
   // design's structure, and the shapes of its bodies: a change of any of
@@ -304,7 +304,7 @@ void MainWindow::computePrintAnalysis(quint64 generation) {
     whenIdle(this, [this, generation] { computePrintAnalysis(generation); });
     return;
   }
-  const QJsonObject shown = m_snapshot.shownAnalysis();
+  const QJsonObject shown = m_snapshot.shownAnalysis([](const QJsonObject& a) { return drawnOverBodies(a); }); // PureCAD
   if (!drawnOverBodies(shown)) {
     return;
   }

@@ -980,8 +980,13 @@ void BrowserController::toggleVisibility(const BrowserNode& node) {
   case BrowserNode::Type::Analysis:
     // Showing it hides the others: one section at a time (mitcad#41). In
     // every mode as the bodies' light bulbs (mitcad#1263).
-    commands.append(cmd("set_analysis_visible", {{QStringLiteral("name"), node.uid},
-                                                 {QStringLiteral("visible"), show}}));
+    // PureCAD: Preferences › Graphics › Single surface analysis off: shown
+    // beside the others.
+    commands.append(cmd("set_analysis_visible",
+                        {{QStringLiteral("name"), node.uid},
+                         {QStringLiteral("visible"), show},
+                         {QStringLiteral("alone"),
+                          QSettings().value(QStringLiteral("graphics/singleSurfaceAnalysis"), true).toBool()}}));
     break;
   case BrowserNode::Type::ImageReference: // mitcad#782, in every mode since mitcad#1263
     commands.append(cmd("set_image_reference_visible", {{QStringLiteral("name"), node.uid},

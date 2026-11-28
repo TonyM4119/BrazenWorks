@@ -836,6 +836,11 @@ named_enum! {
         "set_analysis_visible" => SetAnalysisVisible {
             name: String,
             visible: bool,
+            /// PureCAD: false shows it beside the others shown (Preferences ›
+            /// Graphics › Single surface analysis off); true, the default,
+            /// hides them.
+            #[serde(default)]
+            alone: Option<bool>,
         },
         "rename_analysis" => RenameAnalysis {
             name: String,
@@ -3441,8 +3446,8 @@ impl<K: Kernel> DocumentLocal<K> for Document<K> {
                 self.edit_analysis(&name, def, visible)?;
                 json!({})
             }
-            Command::SetAnalysisVisible { name, visible } => {
-                self.set_analysis_visible(&name, visible)?;
+            Command::SetAnalysisVisible { name, visible, alone } => {
+                self.set_analysis_visible_with(&name, visible, alone.unwrap_or(true))?;
                 json!({})
             }
             Command::RenameAnalysis { name, new_name } => {

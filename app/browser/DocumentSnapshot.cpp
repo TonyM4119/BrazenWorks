@@ -617,6 +617,16 @@ QJsonObject DocumentSnapshot::shownAnalysis() const {
   return QJsonObject();
 }
 
+QJsonObject DocumentSnapshot::shownAnalysis(const std::function<bool(const QJsonObject&)>& wanted) const {
+  for (const QJsonValue& value : analyses) {
+    const QJsonObject analysis = value.toObject();
+    if (analysis.value(QStringLiteral("visible")).toBool() && wanted(analysis)) {
+      return analysis;
+    }
+  }
+  return QJsonObject();
+}
+
 QJsonObject DocumentSnapshot::motionStudy(const QString& name) const {
   for (const QJsonValue& value : motionStudies) {
     if (value.toObject().value(QStringLiteral("name")).toString() == name) {
