@@ -348,6 +348,11 @@ named_enum! {
             /// (mitcad#860, `scale.rs`): the application's preference.
             #[serde(default)]
             scale_sketch: bool,
+            /// PureCAD: that scale about the sketch's own middle instead
+            /// of its origin (Preferences › Sketch › Scale about the sketch
+            /// origin off).
+            #[serde(default)]
+            scale_about_middle: bool,
         },
         "sketch.set_dimension" => SetDimension {
             sketch: FeatureUid,
@@ -4045,6 +4050,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     driven,
                     text,
                     scale_sketch,
+                    scale_about_middle,
                     ..
                 } => {
                     let before = edit.redundancy().ok();
@@ -4061,7 +4067,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                         edit.require_needed(before)?;
                     }
                     let scaled = match first {
-                        Some(measured) => edit.scale_to_dimension(id, measured)?,
+                        Some(measured) => edit.scale_to_dimension_about(id, measured, !scale_about_middle)?,
                         None => None,
                     };
                     if let Some(factor) = scaled {

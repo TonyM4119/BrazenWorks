@@ -523,7 +523,8 @@ fn planar(name: &str) -> Option<Value> {
                 "value": value_input("Its value; left out: what it measures now"),
                 "driven": flag(false, "Only measures"),
                 "text": position("Where its value is shown"),
-                "scale_sketch": flag(false, "The first driving dimension scales the sketch to itself")
+                "scale_sketch": flag(false, "The first driving dimension scales the sketch to itself"),
+                "scale_about_middle": flag(false, "That scale about the sketch's own middle, not its origin")
             },
             "required": ["sketch", "dimension"],
             "examples": [{"cmd": "sketch.add_dimension", "sketch": "F1", "dimension": {"type": "distance", "a": "p1", "b": "p2"}, "value": "w"}]

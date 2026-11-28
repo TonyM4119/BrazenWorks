@@ -40,7 +40,7 @@ struct SketchPrefs {
   bool ellipsesWithAxes = false; // PureCAD: off draws the ellipse alone, as before
   bool dimensionNewShapes = false;
   bool placeFromOrigin = false;
-  bool scaleAboutOrigin = false;
+  bool scaleAboutOrigin = true;  // PureCAD: on, as the first dimension scaled before
   bool shortcutAgainCloses = false; // PureCAD: off restarts the tool, as before
   bool shortcutAgainSwitchesMode = false;
   bool buttonEndsRunningTool = false; // PureCAD: off restarts the tool, as before

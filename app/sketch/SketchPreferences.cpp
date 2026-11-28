@@ -33,6 +33,11 @@ QJsonObject withFirstDimensionScale(const QJsonObject& command) {
   }
   QJsonObject asked = command;
   asked.insert(QStringLiteral("scale_sketch"), true);
+  // PureCAD: Preferences › Sketch › Scale about the sketch origin (on, as
+  // before): off, the sketch scales about its own middle.
+  if (!QSettings().value(QStringLiteral("sketchPrefs/scaleAboutOrigin"), true).toBool()) {
+    asked.insert(QStringLiteral("scale_about_middle"), true);
+  }
   return asked;
 }
 
