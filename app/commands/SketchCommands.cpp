@@ -1181,6 +1181,50 @@ QJsonValue snapPickInput(const SelectionItem& item) {
 // objects is where the preview has not moved it yet. Translate shows a
 // handle at the objects' middle that drags X and Y Distance, and Rotate
 // turns about that middle when no Pivot Point is picked.
+
+// PureCAD: Preferences › Sketch › Older sketch move handles (off): Move/Copy
+// shows an arrow along the sketch's x and one along its y at the middle of
+// its objects, dragged for X and Y Distance; on, none, as before.
+std::function<std::optional<Manipulator>(const CommandState&, const CommandContext&)> moveHandle(SketchController& c,
+                                                                                               bool alongX) {
+  return [&c, alongX](const CommandState& state, const CommandContext&) -> std::optional<Manipulator> {
+    if (QSettings().value(QStringLiteral("sketchPrefs/olderMoveHandles"), false).toBool() ||
+        state.choice(QStringLiteral("type")) != QStringLiteral("translate")) {
+      return std::nullopt;
+    }
+    double low[2] = {1e300, 1e300};
+    double high[2] = {-1e300, -1e300};
+    const auto take = [&](const sketch::V2& p) {
+      low[0] = std::min(low[0], p.x);
+      low[1] = std::min(low[1], p.y);
+      high[0] = std::max(high[0], p.x);
+      high[1] = std::max(high[1], p.y);
+    };
+    const sketch::SketchModel& model = c.model();
+    for (const SelectionItem& item : state.items(QStringLiteral("entities"))) {
+      if (const sketch::CurveData* curve = model.curve(item.name)) {
+        for (const QString& id : curve->points) {
+          for (const sketch::PointData& p : model.points) {
+            if (p.id == id) take(p.at);
+          }
+        }
+      }
+      for (const sketch::PointData& p : model.points) {
+        if (p.id == item.name) take(p.at);
+      }
+    }
+    if (low[0] > high[0]) return std::nullopt;
+    const sketch::V2 middle{(low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0};
+    // The handle stands where the objects are now: the moved value is added.
+    const gp_Pnt at = model.place(middle);
+    const gp_Dir way = alongX ? model.frame.x_axis : model.frame.y_axis;
+    Manipulator m = cmd::arrow(at, way);
+    m.valueBox = true;
+    m.boxAtZero = false;
+    return m;
+  };
+}
+
 void addMove(CommandRegistry& registry, SketchController& c) {
   CommandDef def = sketchCommand("sketch.move", QObject::tr("Move/Copy"), "move",
                                  CommandDef::Kind::Feature);
@@ -1218,9 +1262,11 @@ void addMove(CommandRegistry& registry, SketchController& c) {
           .withAccepts([&c](const SelectionItem& item) { return item.owner == c.uid(); }),
       choiceInput(QStringLiteral("type"), QObject::tr("Move Type"), types, QStringLiteral("translate")),
       valueInput(QStringLiteral("dx"), QObject::tr("X Distance"), ValueKind::Length, QStringLiteral("0 mm"))
-          .withVisible(typeIs("translate")),
+          .withVisible(typeIs("translate"))
+          .withManipulator(moveHandle(c, true)),
       valueInput(QStringLiteral("dy"), QObject::tr("Y Distance"), ValueKind::Length, QStringLiteral("0 mm"))
-          .withVisible(typeIs("translate")),
+          .withVisible(typeIs("translate"))
+          .withManipulator(moveHandle(c, false)),
       snapPick(QStringLiteral("from"), QObject::tr("Origin Point"),
                QObject::tr("Where the objects move from: a point, an end, a middle or a center the pointer snaps to"))
           .withVisible(typeIs("point_to_point")),
