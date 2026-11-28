@@ -27,6 +27,7 @@
 #include "framework/CommandRegistry.hpp"
 #include "framework/FloatingLayout.hpp"
 #include "framework/IconSizeStyle.hpp"
+#include "framework/CommandLayout.hpp"
 #include "framework/Ribbon.hpp"
 #include "framework/TitleBar.hpp"
 #include "framework/GlassCard.hpp"
@@ -102,6 +103,13 @@ NavigationIdle* idleOf(GlassCard* card) {
 } // namespace
 
 void MainWindow::applyLayoutSettings(const LayoutSettings& layout) {
+  // PureCAD: Use legacy Surface toolbar, changed: the layout read again
+  // (once for every window: the store is the application's).
+  static bool legacySurface = LayoutSettings::load().legacySurfaceToolbar;
+  if (layout.legacySurfaceToolbar != legacySurface) {
+    legacySurface = layout.legacySurfaceToolbar;
+    CommandLayoutStore::instance().reload();
+  }
   updateViewTabs(); // PureCAD: Design tabs
   updatePartsLibrary(layout.partsLibrary); // PureCAD: Show parts library
   // PureCAD: Window › Top bar: Always, or At top edge: hidden until the

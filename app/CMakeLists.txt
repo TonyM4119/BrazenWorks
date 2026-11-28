@@ -2701,7 +2701,7 @@ target_sources(mitcad PRIVATE framework/RibbonLabels.cpp framework/RibbonLabels.
 # toolbar's tabs and groups and the menu bar's menus as one JSON file, read
 # once at the start, with the user's layer over it; plain Qt Core.
 target_sources(mitcad PRIVATE framework/CommandLayout.cpp framework/CommandLayout.hpp)
-qt_add_resources(mitcad command_layout PREFIX /layout BASE resources/layout FILES resources/layout/default.json)
+qt_add_resources(mitcad command_layout PREFIX /layout BASE resources/layout FILES resources/layout/default.json resources/layout/surface-legacy.json)
 
 # Sketch curves picked in the Browser (mitcad#1978): a sketch's curves as
 # rows under its row while a command's active input takes sketch curves,

@@ -1049,7 +1049,24 @@ void CommandLayoutStore::load() {
   } else {
     QJsonParseError parse;
     const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parse);
-    m_defaults = CommandLayout::fromJson(document.object(), &error);
+    QJsonObject defaults = document.object();
+    // PureCAD: Preferences › Layout › Use legacy Surface toolbar: the
+    // Surface tab as MitCad had it (surface-legacy.json) in place of ours.
+    if (m_defaultPath == kDefaultResource && QSettings().value(QStringLiteral("layout/legacySurfaceToolbar"), false).toBool()) {
+      QFile legacyFile(QStringLiteral(":/layout/surface-legacy.json"));
+      if (legacyFile.open(QIODevice::ReadOnly)) {
+        const QJsonObject legacy = QJsonDocument::fromJson(legacyFile.readAll()).object().value(QStringLiteral("tab")).toObject();
+        QJsonArray tabs = defaults.value(QStringLiteral("tabs")).toArray();
+        for (int i = 0; i < tabs.size(); ++i) {
+          if (tabs.at(i).toObject().value(QStringLiteral("tab")).toString() == QStringLiteral("SURFACE")) {
+            tabs.replace(i, legacy);
+            qInfo().noquote() << QStringLiteral("Layout: the legacy Surface tab");
+          }
+        }
+        defaults.insert(QStringLiteral("tabs"), tabs);
+      }
+    }
+    m_defaults = CommandLayout::fromJson(defaults, &error);
     if (parse.error != QJsonParseError::NoError || !error.isEmpty()) {
       qWarning().noquote() << QStringLiteral("Layout: the default layout is malformed: %1")
                                   .arg(parse.error != QJsonParseError::NoError ? parse.errorString() : error);
