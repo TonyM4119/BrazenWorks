@@ -247,6 +247,19 @@ void MainWindow::echoStatusLine() {
 }
 
 void MainWindow::followLayoutSettings() {
+  // PureCAD: Sketch › Select Other reaches hidden geometry: the design's
+  // hidden bodies of its own component, for the pick list.
+  m_viewer->hiddenBodies = [this] {
+    std::vector<std::pair<SelectionItem, TopoDS_Shape>> hidden;
+    if (modelBusy()) return hidden;
+    for (auto it = m_snapshot.bodies.cbegin(); it != m_snapshot.bodies.cend(); ++it) {
+      if (it.value().visible) continue;
+      if (const std::shared_ptr<geometry::Shape> shape = bodyShape(it.key())) {
+        hidden.emplace_back(SelectionItem{SelectKind::Body, it.key(), QString(), QString()}, shape->occt());
+      }
+    }
+    return hidden;
+  };
   applyLayoutSettings(LayoutSettings::load());
   QPointer<MainWindow> self(this);
   layoutSettingsListeners().push_back([self](const LayoutSettings& layout) {

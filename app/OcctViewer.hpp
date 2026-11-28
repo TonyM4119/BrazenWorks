@@ -794,6 +794,9 @@ public:
   // PureCAD: Sketch › Select edges through faces: picks by priority (edges
   // before faces) rather than nearest first, while a sketch is open.
   void setPickThroughFaces(bool on);
+  // PureCAD: Sketch › Select Other reaches hidden geometry: the hidden
+  // bodies (item, shape where shown in the design) the pick list may list.
+  std::function<std::vector<std::pair<SelectionItem, TopoDS_Shape>>()> hiddenBodies;
   // What the view draws normally while a component other than the root is
   // active (mitcad#420): the bodies, sketches, profiles and construction
   // items of `occurrences` (the active component's occurrences, paths from

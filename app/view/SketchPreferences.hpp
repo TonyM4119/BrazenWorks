@@ -71,7 +71,7 @@ struct SketchPrefs {
   bool preferMovablePoints = false; // PureCAD: off picks as before
   bool edgesThroughFaces = false;
   bool sketch3dCurvePoints = false;
-  bool selectOtherHidden = true;
+  bool selectOtherHidden = false; // PureCAD: off lists as before
   bool altFreesArrows = true;
 
   static SketchPrefs load() {
