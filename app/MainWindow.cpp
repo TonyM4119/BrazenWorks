@@ -7362,7 +7362,57 @@ void MainWindow::deliverPendingPicks() {
   QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
 }
 
+namespace {
+// PureCAD: the curves around a profile, from its region key "r{c1[..],c2}":
+// the curve ids at the key's first depth.
+QStringList regionCurves(const QString& key) {
+  QStringList curves;
+  int depth = 0;
+  QString token;
+  bool atStart = false;
+  for (const QChar ch : key) {
+    if (ch == QLatin1Char('{')) {
+      ++depth;
+      atStart = depth == 1;
+      continue;
+    }
+    if (ch == QLatin1Char('[')) ++depth;
+    if (ch == QLatin1Char(']')) --depth;
+    if (ch == QLatin1Char('}')) {
+      if (!token.isEmpty() && !curves.contains(token)) curves << token;
+      break;
+    }
+    if (depth == 1 && ch == QLatin1Char(',')) {
+      if (!token.isEmpty() && !curves.contains(token)) curves << token;
+      token.clear();
+      atStart = true;
+      continue;
+    }
+    if (depth == 1 && atStart) {
+      if (ch.isLetterOrNumber()) token += ch;
+      else atStart = false;
+    }
+  }
+  return curves;
+}
+} // namespace
+
 void MainWindow::onPicked(const Selection& items, Qt::KeyboardModifiers modifiers, bool window, quint64 click) {
+  // PureCAD: Preferences › Sketch › A click inside a profile picks the
+  // shapes around it, not the profile.
+  if (m_mode == Mode::Sketch && !m_session && !window && items.size() == 1 &&
+      items.first().kind == SelectKind::Profile &&
+      QSettings().value(QStringLiteral("sketchPrefs/clickInsideProfilePicksShapes"), false).toBool()) {
+    Selection curves;
+    for (const QString& curve : regionCurves(items.first().name)) {
+      curves.append(SelectionItem{SelectKind::SketchCurve, items.first().owner, curve, QString()});
+    }
+    if (!curves.isEmpty()) {
+      onPicked(curves.mid(0, 1), modifiers, false, click);
+      for (int i = 1; i < curves.size(); ++i) onPicked(curves.mid(i, 1), modifiers | Qt::ControlModifier, false, click);
+      return;
+    }
+  }
   // Fork: Preferences › Navigation › Quick menu after a selection: a few
   // commands for what was picked in the view, beside the cursor, once the
   // commands know the new selection (the next turn of the event loop).
