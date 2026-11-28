@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QHelpEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -642,6 +643,12 @@ ManipulatorOverlay::DragValue ManipulatorOverlay::valueAt(const Handle& handle, 
     const double raw = std::max(m.minimum, m.base + along / factor);
     // The step fixed when the drag began (mitcad#1431); a value asked
     // for outside a drag at the step it would take now.
+    // PureCAD: Preferences › Sketch › Alt / Option also frees manipulator
+    // arrows: with Alt held the value follows the pointer, unstepped.
+    if (QGuiApplication::keyboardModifiers().testFlag(Qt::AltModifier) &&
+        QSettings().value(QStringLiteral("sketchPrefs/altFreesArrows"), true).toBool()) {
+      return {raw, raw};
+    }
     const double step = m_dragStep > 0.0 ? m_dragStep : arrowStep(handle).step;
     // PureCAD: an arrow's stops (faces it passes) take the value within 8 px.
     if (!m.stops.empty()) {
