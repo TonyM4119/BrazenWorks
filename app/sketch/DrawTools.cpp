@@ -3043,6 +3043,27 @@ protected:
                        {QStringLiteral("ellipse"), id}},
                       m_c.fieldExpression(QStringLiteral("minor")));
     }
+    // PureCAD: Preferences › Sketch › Draw ellipses with their axes: its
+    // major and minor axes as construction lines through its centre.
+    if (QSettings().value(QStringLiteral("sketchPrefs/ellipsesWithAxes"), false).toBool()) {
+      Snap middle = snapOf(0);
+      if (const CurveData* made = op.model().curve(id); made != nullptr && !made->center.isEmpty()) {
+        middle = Snap();
+        middle.kind = Snap::Kind::Point;
+        middle.point = made->center;
+        middle.at = e->center;
+      }
+      for (const auto& [angle, length] : {std::pair{e->rotation, e->radius}, std::pair{e->rotation + kPi / 2.0, e->minor}}) {
+        QJsonObject axis = op.command(QStringLiteral("sketch.add_line"));
+        axis.insert(QStringLiteral("mode"), QStringLiteral("midpoint"));
+        axis.insert(QStringLiteral("center"), op.pointInput(middle));
+        Snap end;
+        end.at = e->center + polar(angle, length);
+        axis.insert(QStringLiteral("end"), op.pointInput(end));
+        axis.insert(QStringLiteral("construction"), true);
+        op.run(axis, nullptr);
+      }
+    }
     op.commit();
     qDebug().noquote() << QStringLiteral("Added ellipse %1, radii %2 and %3 mm").arg(id).arg(e->radius).arg(e->minor);
   }

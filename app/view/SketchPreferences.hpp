@@ -37,7 +37,7 @@ struct SketchPrefs {
   bool classicConstructionLines = false;
   bool mirrorUsesPreselectedLine = false; // PureCAD: off keeps Mirror as before
   bool clickInsideProfilePicksShapes = false;
-  bool ellipsesWithAxes = true;
+  bool ellipsesWithAxes = false; // PureCAD: off draws the ellipse alone, as before
   bool dimensionNewShapes = false;
   bool placeFromOrigin = false;
   bool scaleAboutOrigin = false;
