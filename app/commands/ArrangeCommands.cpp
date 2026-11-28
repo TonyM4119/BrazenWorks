@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PureCAD: Arrange (Fusion's Modify › Arrange): bodies laid side by side on a
 // plane, a face or inside a sketch's profiles for manufacturing. The panel
-// has Fusion's two pages, picked at its top: Objects (the solver, the
+// has Fusion's two tabs as two sections: Objects (the solver, the
 // objects with their quantity, turns, priority and filler, a face of each
 // laid down, the turns, copies, a quantity for all and part-in-part) and
 // Envelopes (where they go: a sketch or a face, or a plane with a width and
@@ -27,10 +27,9 @@ namespace {
 
 const QString kObjects = QStringLiteral("objects");
 
-bool onPage(const CommandState& state, const char* page) {
-  const QString shown = state.choice(QStringLiteral("page"));
-  return (shown.isEmpty() ? QStringLiteral("objects") : shown) == QLatin1String(page);
-}
+// PureCAD: Fusion's two tabs are two sections of the one panel, Objects
+// above Envelopes, so nothing hides behind a page switch.
+bool onPage(const CommandState&, const char*) { return true; }
 
 const QVector<QPair<QString, QString>>& rotations(bool withDefault) {
   static const QVector<QPair<QString, QString>> own = {
@@ -64,11 +63,6 @@ CommandDef arrangeCommand(const CommandContext& context) {
     return onPage(s, "envelopes") && s.choice(QStringLiteral("arrange_on")) != QStringLiteral("plane");
   };
   def.inputs = {
-      choiceInput(QStringLiteral("page"), QObject::tr("Page"),
-                  {{QStringLiteral("objects"), QObject::tr("Objects")},
-                   {QStringLiteral("envelopes"), QObject::tr("Envelopes")}},
-                  QStringLiteral("objects"))
-          .withTooltip(QObject::tr("Objects: what is arranged; Envelopes: where it goes")),
       // --- Objects
       choiceInput(QStringLiteral("solver"), QObject::tr("Solver Type"),
                   {{QStringLiteral("true_shape"), QObject::tr("2D True Shape")},
@@ -159,6 +153,8 @@ CommandDef arrangeCommand(const CommandContext& context) {
   for (InputDef& input : def.inputs) {
     if (input.id == QStringLiteral("rotation")) {
       input.heading = QObject::tr("Global");
+    } else if (input.id == QStringLiteral("solver")) {
+      input.heading = QObject::tr("Objects");
     } else if (input.id == QStringLiteral("arrange_on")) {
       input.heading = QObject::tr("Envelopes");
     } else if (input.id == QStringLiteral("frame")) {
@@ -205,13 +201,13 @@ CommandDef arrangeCommand(const CommandContext& context) {
       objects.append(object);
     }
     if (objects.isEmpty()) {
-      return result; // nothing yet
+      return Built::asking(QObject::tr("Pick a body for each component."), kObjects);
     }
     QJsonArray envelopes;
     if (state.choice(QStringLiteral("arrange_on")) == QStringLiteral("plane")) {
       const Selection& plane = state.items(QStringLiteral("plane"));
       if (plane.isEmpty()) {
-        return result;
+        return Built::asking(QObject::tr("Pick the plane to arrange on under Envelopes."), QStringLiteral("plane"));
       }
       envelopes.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("plane")},
                                    {QStringLiteral("plane"), plane.first().reference()},
@@ -232,7 +228,8 @@ CommandDef arrangeCommand(const CommandContext& context) {
         }
       }
       if (envelopes.isEmpty()) {
-        return result;
+        return Built::asking(QObject::tr("Pick a sketch profile or a planar face to arrange on under Envelopes."),
+                             QStringLiteral("envelopes"));
       }
     }
     QJsonObject def{{QStringLiteral("type"), QStringLiteral("arrange")},
