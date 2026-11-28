@@ -3,11 +3,13 @@
 // click places a point of the shape, the shape follows the cursor until
 // the last one, typed values fix its sizes and become dimensions, and the
 // points that snapped onto geometry are constrained there.
+#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <optional>
 #include <vector>
 
+#include <QElapsedTimer>
 #include <QSettings>
 #include <QGuiApplication>
 #include <QObject>
@@ -269,6 +271,23 @@ public:
     if (m_arcPress && m_state == State::Chain && screenDistance(snap.screen, m_arcPressAt) > 4.0) {
       startArc();
     }
+    // PureCAD: Preferences › Sketch › Rest at the end for a tangent arc: the
+    // pointer resting on the chain's end (0.4 s) and moving off it draws a
+    // tangent arc from there; a click places it.
+    if (m_state == State::Chain && !m_arcPress && !m_startPoint.isEmpty() &&
+        QSettings().value(QStringLiteral("sketchPrefs/restForTangentArc"), false).toBool()) {
+      const bool onEnd = screenDistance(snap.screen, m_c.toScreen(m_start)) <= 8.0;
+      if (onEnd && !m_restAt.isValid()) {
+        m_restAt.start();
+      } else if (!onEnd && m_restAt.isValid()) {
+        const bool rested = m_restAt.elapsed() >= 400;
+        m_restAt.invalidate();
+        if (rested) {
+          m_restArc = true;
+          startArc();
+        }
+      }
+    }
     if (m_state == State::Arc) {
       chooseArc();
       updateArc();
@@ -302,7 +321,21 @@ public:
         m_arcPress = true;
         m_arcFromFirst = true;
         m_arcPressAt = snap.screen;
+      } else if (QSettings().value(QStringLiteral("sketchPrefs/dragDrawsLine"), false).toBool()) {
+        // PureCAD: Preferences › Sketch › Drag draws a line: press, drag and
+        // release makes one line.
+        m_dragLinePress = true;
+        m_dragLineAt = snap.screen;
       }
+      return;
+    }
+    if (m_state == State::Arc && m_restArc) {
+      // PureCAD: the rested tangent arc placed by a click.
+      m_restArc = false;
+      m_snap = snap;
+      updateArc();
+      m_state = State::Chain;
+      commitArc(snap);
       return;
     }
     if (m_state != State::Chain) {
@@ -318,6 +351,12 @@ public:
   }
 
   void release(const Snap& snap) override {
+    if (std::exchange(m_dragLinePress, false) && m_state == State::Chain &&
+        screenDistance(snap.screen, m_dragLineAt) > 6.0) {
+      m_snap = snap; // PureCAD: Drag draws a line
+      commitLine(m_snap);
+      return;
+    }
     if (!m_arcPress) {
       return;
     }
@@ -918,6 +957,11 @@ private:
   std::optional<Inference> m_inference;
   std::optional<AutoPlan> m_plan; // the auto constraints of the next line
   bool m_arcPress = false;
+  // PureCAD: Drag draws a line; Rest at the end for a tangent arc.
+  bool m_dragLinePress = false;
+  QPointF m_dragLineAt;
+  QElapsedTimer m_restAt;
+  bool m_restArc = false;
   QPointF m_arcPressAt;
   // Pressed on the end of a line or an arc to start the chain (mitcad#1393).
   bool m_arcFromFirst = false;
