@@ -71,6 +71,8 @@ qt_add_executable(mitcad
   framework/AppTheme.hpp
   framework/AutoselectPanel.cpp
   framework/AutoselectPanel.hpp
+  framework/BrandLogo.cpp
+  framework/BrandLogo.hpp
   framework/ChromeStyle.cpp
   framework/ChromeStyle.hpp
   # Restarting the application (mitcad#419: the layout preference).
@@ -403,6 +405,8 @@ qt_add_resources(mitcad icons PREFIX / FILES ${MITCAD_ICONS})
 # at :/brand/png/icon-<size>.png, and the generated brand.rc.
 file(GLOB MITCAD_APP_ICONS CONFIGURE_DEPENDS "${BRAND_ICON_DIR}/png/*.png")
 qt_add_resources(mitcad branding PREFIX /brand BASE "${BRAND_ICON_DIR}" FILES ${MITCAD_APP_ICONS})
+# PureCAD: the logo drawn in the app (framework/BrandLogo.cpp).
+qt_add_resources(mitcad brand_logo PREFIX /brand BASE "${BRAND_ICON_DIR}" FILES "${BRAND_ICON_DIR}/icon-small.svg")
 if(WIN32)
   target_sources(mitcad PRIVATE "${BRAND_GENERATED_DIR}/brand.rc")
 endif()

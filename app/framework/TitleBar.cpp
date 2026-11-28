@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "TitleBar.hpp"
 
+#include "BrandLogo.hpp"
+
 #include <algorithm>
 #include <initializer_list>
 
@@ -163,6 +165,15 @@ TitleBar::TitleBar(Ribbon* ribbon, QAction* undo, QAction* redo, QAction* search
   m_inset = new QWidget;
   m_inset->setAttribute(Qt::WA_TransparentForMouseEvents);
   row->addWidget(m_inset);
+
+  // PureCAD: the logo at the bar's start (Preferences › Appearance › Logo:
+  // the theme's colours or the accent's), drawn again as the theme changes.
+  m_logo = new QLabel;
+  m_logo->setObjectName(QStringLiteral("titleLogo"));
+  m_logo->setAttribute(Qt::WA_TransparentForMouseEvents);
+  m_logo->setToolTip(QString());
+  refreshLogo();
+  row->addWidget(m_logo);
 
   auto* history = new CapsuleFrame(kCardRadius); // a top bar pill (mitcad#1990)
   m_history = history;
@@ -1089,6 +1100,23 @@ void TitleBar::mouseDoubleClickEvent(QMouseEvent* event) {
     return;
   }
   QWidget::mouseDoubleClickEvent(event);
+}
+
+} // namespace mitcad
+
+namespace mitcad {
+
+void TitleBar::refreshLogo() {
+  if (m_logo != nullptr) {
+    m_logo->setPixmap(brandLogo(uiIconSize(20), devicePixelRatioF()));
+  }
+}
+
+void TitleBar::changeEvent(QEvent* event) {
+  QWidget::changeEvent(event);
+  if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange) {
+    refreshLogo();
+  }
 }
 
 } // namespace mitcad

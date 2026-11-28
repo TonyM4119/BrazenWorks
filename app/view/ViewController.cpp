@@ -121,6 +121,8 @@
 #include "../framework/Numbers.hpp"
 #include "../framework/QuickAccess.hpp"
 #include "../framework/RibbonLabels.hpp"
+#include "../framework/TitleBar.hpp" // PureCAD: Appearance › Logo
+#include "../files/StartPage.hpp"
 #include "../DocumentFrame.hpp"
 #include "../WindowManager.hpp"
 // 3D Print's slicer (mitcad#13).
@@ -4842,6 +4844,11 @@ void ViewController::showPreferences(const QString& page, const QString& query) 
     // PureCAD: Appearance's theme file and accent, once its page has saved.
     QTimer::singleShot(0, qApp, [accentBefore = g_accentAtOpen] {
       applyThemeFile();
+      // PureCAD: Appearance › Logo: every window's logo drawn again.
+      for (QWidget* top : QApplication::topLevelWidgets()) {
+        for (TitleBar* bar : top->findChildren<TitleBar*>()) bar->refreshLogo();
+        for (StartPage* page : top->findChildren<StartPage*>()) page->refreshLogo();
+      }
       if (QSettings().value(QStringLiteral("appearance/accent"), -1).toInt() != accentBefore) {
         applyThemePreference(themePreference()); // the window's colors again
       }
