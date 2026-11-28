@@ -8922,6 +8922,8 @@ void MainWindow::enterSketch(const QString& uid, bool existing, const QString& p
   }
   // PureCAD: Preferences › Sketch › Turn the view to face the sketch (on by
   // default); off, the view stays as it is.
+  // PureCAD: Preferences › Sketch › Select edges through faces.
+  m_viewer->setPickThroughFaces(QSettings().value(QStringLiteral("sketchPrefs/edgesThroughFaces"), false).toBool());
   if (QSettings().value(QStringLiteral("sketchPrefs/turnToFace"), true).toBool()) {
     m_viewer->lookAtSketchPlane(true, sketchFace(uid));
   }
@@ -9049,6 +9051,7 @@ void MainWindow::leaveSketchMode() {
   // was turned off the sketch's plane.
   const int sketchEnds = QSettings().value(QStringLiteral("sketchPrefs/whenSketchEnds"), 0).toInt();
   const bool turnedOff = sketchEnds == 2 && std::abs(m_viewer->viewDirection().Dot(m_sketch->model().frame.normal())) < 0.999;
+  m_viewer->setPickThroughFaces(false); // PureCAD: Sketch › edges through faces
   m_sketch->leave();
   if (m_sketch3d != nullptr) {
     m_sketch3d->leave(); // a 3D sketch's context (mitcad#1524)

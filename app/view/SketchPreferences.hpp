@@ -68,7 +68,7 @@ struct SketchPrefs {
   // SELECTING
   bool clickSelectsBodies = false;  // Click selects: Faces and edges or Whole bodies
   bool shiftAddsOnly = false;       // Shift adds only; Ctrl / Cmd toggles
-  bool preferMovablePoints = true;
+  bool preferMovablePoints = false; // PureCAD: off picks as before
   bool edgesThroughFaces = false;
   bool sketch3dCurvePoints = false;
   bool selectOtherHidden = true;

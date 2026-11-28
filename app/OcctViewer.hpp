@@ -791,6 +791,9 @@ public:
   // PureCAD: what is under `position` (view pixels) lit as the pointer's hover
   // is, while a handle's drag holds the mouse (Tools › Highlight under Move).
   void hoverAt(const QPoint& position);
+  // PureCAD: Sketch › Select edges through faces: picks by priority (edges
+  // before faces) rather than nearest first, while a sketch is open.
+  void setPickThroughFaces(bool on);
   // What the view draws normally while a component other than the root is
   // active (mitcad#420): the bodies, sketches, profiles and construction
   // items of `occurrences` (the active component's occurrences, paths from

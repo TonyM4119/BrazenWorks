@@ -3098,13 +3098,19 @@ QString SketchController::entityAt(const QPointF& screen, unsigned filter) const
   const bool body = (filter & PickBody) != 0;
   const bool axes = (filter & PickAxes) != 0;
   if (filter & PickPoints) {
+    const bool preferMovable = QSettings().value(QStringLiteral("sketchPrefs/preferMovablePoints"), false).toBool();
     for (const PointData& p : m_model.points) {
       // An axis line's far end is not shown (mitcad#500).
       if (!p.axis.isEmpty()) {
         continue;
       }
-      const double d = screenDistance(toScreen(p.at), screen);
-      if (d <= kPointPixels && d < bestDistance) {
+      double d = screenDistance(toScreen(p.at), screen);
+      // PureCAD: Preferences › Sketch › Prefer movable points where they
+      // overlap: a fixed point loses a tie (within 2 px) to a free one.
+      if (p.fixed && preferMovable) {
+        d += 2.0;
+      }
+      if (d <= kPointPixels + (p.fixed && preferMovable ? 2.0 : 0.0) && d < bestDistance) {
         best = p.id;
         bestDistance = d;
       }

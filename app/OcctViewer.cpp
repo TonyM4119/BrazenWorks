@@ -9493,6 +9493,12 @@ void OcctViewer::setOldPlaceGhosts(const std::vector<TopoDS_Shape>& shapes) {
   sceneChanged();
 }
 
+void OcctViewer::setPickThroughFaces(bool on) {
+  if (!m_context.IsNull() && !m_context->MainSelector().IsNull()) {
+    m_context->MainSelector()->SetPickClosest(!on);
+  }
+}
+
 void OcctViewer::hoverAt(const QPoint& position) {
   if (m_view.IsNull() || m_view->Window().IsNull()) return;
   const NCollection_Vec2<int> pixel = toDevicePixels(QPointF(position));
