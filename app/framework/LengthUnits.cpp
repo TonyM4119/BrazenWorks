@@ -145,6 +145,31 @@ QString defaultLengthText(const QString& text, const QString& unit) {
   return plainDecimal(niceLength(millimetres, unit), 9) + QLatin1Char(' ') + unit;
 }
 
+QString rememberedLengthText(const QString& text, const QString& unit) {
+  if (!knownUnit(unit)) {
+    return text;
+  }
+  static const QRegularExpression literal(
+      QStringLiteral(R"(^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([A-Za-z]+)\s*$)"));
+  const QRegularExpressionMatch match = literal.match(text);
+  if (!match.hasMatch()) {
+    return text;
+  }
+  const QString written = match.captured(2);
+  if (written == unit || !knownUnit(written)) {
+    return text;
+  }
+  if (written == QLatin1String("mm")) {
+    return defaultLengthText(text, unit);
+  }
+  bool ok = false;
+  const double value = match.captured(1).toDouble(&ok);
+  if (!ok) {
+    return text;
+  }
+  return plainDecimal(value * lengthUnitSize(written) / lengthUnitSize(unit), 6) + QLatin1Char(' ') + unit;
+}
+
 namespace {
 // PureCAD: Preferences › Design › Length decimals, once saved; -1 keeps the
 // unit's own precision. Read at most once a second.
