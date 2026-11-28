@@ -3658,6 +3658,7 @@ QWidget* Ribbon::createGroup(const QString& tab, const QString& group, GroupInfo
   // PureCAD: Preferences › Layout › Group Construct tools by entity type:
   // off, the CONSTRUCT menu is one list (no sections for planes, axes and
   // points).
+  const bool pinnedOut = QSettings().value(QStringLiteral("layout/pinnedOutOfMenus"), false).toBool(); // PureCAD
   const bool flat = group == QLatin1String("CONSTRUCT") &&
                     !QSettings().value(QStringLiteral("layout/groupConstructByEntity"), true).toBool();
   const auto separate = [&separator, menu, flat] {
@@ -3709,15 +3710,19 @@ QWidget* Ribbon::createGroup(const QString& tab, const QString& group, GroupInfo
       continue;
     }
     // A submenu's commands that are there; one of them alone is an entry of
-    // its own (a subgroup of one).
+    // its own (a subgroup of one). PureCAD: Preferences › Layout › Pinned
+    // commands out of menus: a command pinned to the toolbar leaves it.
+    const auto inMenu = [&](const QString& id) {
+      return m_registry.action(id) != nullptr && !(pinnedOut && m_pins.isPinned(tab, id));
+    };
     std::vector<const LayoutEntry*> commands;
     if (entry.kind == LayoutEntry::Kind::Submenu) {
       for (const LayoutEntry& child : entry.entries) {
-        if (child.kind == LayoutEntry::Kind::Command && m_registry.action(child.id) != nullptr) {
+        if (child.kind == LayoutEntry::Kind::Command && inMenu(child.id)) {
           commands.push_back(&child);
         }
       }
-    } else if (m_registry.action(entry.id) != nullptr) {
+    } else if (inMenu(entry.id)) {
       commands.push_back(&entry);
     }
     if (commands.empty()) {
