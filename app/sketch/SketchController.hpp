@@ -676,7 +676,7 @@ public:
   // is over the sketch plane; empty otherwise (mitcad#254).
   const QString& pointerText() const { return m_pointerText; }
   // PureCAD: the running tool's name; empty with none.
-  QString toolName() const { return m_tool ? m_tool->name() : QString(); }
+  QString toolName() const;
   // The point or curve under a view position.
   QString entityAt(const QPointF& screen, unsigned filter = PickAll) const;
   // Highlights for picking tools.

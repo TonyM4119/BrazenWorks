@@ -2708,8 +2708,8 @@ void BrowserPanel::addComponentRows(QTreeWidgetItem* parent, const DocumentSnaps
     // PureCAD: Preferences › Layout › Features under bodies: the features
     // that made and changed it, in timeline order, under its row.
     if (featuresUnderBodies) {
-      for (const QString& uid : body.features) {
-        const DocumentSnapshot::Feature* step = snapshot.feature(uid);
+      for (const QString& stepUid : body.features) {
+        const DocumentSnapshot::Feature* step = snapshot.feature(stepUid);
         if (step == nullptr) continue;
         BrowserNode child;
         child.type = BrowserNode::Type::Feature;

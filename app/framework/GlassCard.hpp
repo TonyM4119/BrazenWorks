@@ -33,8 +33,6 @@ void setFlatCardButton(QToolButton* button);
 // gives the text, the click, the state and the tooltip. Palette-driven.
 class CapsuleButton : public QToolButton {
 public:
-  // PureCAD: the header row (its title), where a card is dragged to move it.
-  QWidget* headerWidget() const { return m_header; }
   explicit CapsuleButton(const QString& text, bool prominent = false, QWidget* parent = nullptr);
 
 protected:
@@ -72,6 +70,8 @@ class GlassCard : public QWidget {
   Q_OBJECT
 
 public:
+  // PureCAD: the header row (its title), where a card is dragged to move it.
+  QWidget* headerWidget() const { return m_header; }
   // Painted: the card draws its fill, border and shadow. External: something
   // behind the card provides the material; the card draws none of it.
   enum class Backdrop { Painted, External };

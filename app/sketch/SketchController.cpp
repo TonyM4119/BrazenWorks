@@ -1432,6 +1432,8 @@ void SketchController::logGlyphs() {
 // ---------------------------------------------------------------------------
 // Tools
 
+QString SketchController::toolName() const { return m_tool ? m_tool->name() : QString(); }
+
 void SketchController::startTool(std::unique_ptr<SketchTool> tool) {
   stopTool();
   m_tool = std::move(tool);
