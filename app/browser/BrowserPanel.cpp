@@ -2868,7 +2868,16 @@ void BrowserPanel::addComponentRows(QTreeWidgetItem* parent, const DocumentSnaps
       }
       bodyFolder.visible = inShown;
       bodyFolder.isolatedOut = !inIsolated;
-      QTreeWidgetItem* row = addRow(bodies, bodyFolder, QStringLiteral("folder"));
+      // PureCAD: Preferences › Layout › Folder icon from its features: the
+      // icon of the feature that made the folder's first body.
+      QString folderIcon = QStringLiteral("folder");
+      if (QSettings().value(QStringLiteral("layout/folderIconFromFeatures"), false).toBool()) {
+        if (const DocumentSnapshot::Feature* maker = snapshot.feature(uid.section(QLatin1Char('.'), 0, 0))) {
+          const QString icon = featureIcon(maker->type);
+          if (!icon.isEmpty()) folderIcon = icon;
+        }
+      }
+      QTreeWidgetItem* row = addRow(bodies, bodyFolder, folderIcon);
       gray(row, shown && folderOn && inShown && inIsolated);
       bodyFolders.insert(body.folder, row);
     }
