@@ -33,6 +33,8 @@ void setFlatCardButton(QToolButton* button);
 // gives the text, the click, the state and the tooltip. Palette-driven.
 class CapsuleButton : public QToolButton {
 public:
+  // PureCAD: the header row (its title), where a card is dragged to move it.
+  QWidget* headerWidget() const { return m_header; }
   explicit CapsuleButton(const QString& text, bool prominent = false, QWidget* parent = nullptr);
 
 protected:

@@ -208,6 +208,12 @@ protected:
   void hideEvent(QHideEvent* event) override;
 
 private:
+  // PureCAD: a side card's header drag (eventFilter) and its preview.
+  QPointer<GlassCard> m_cardDrag;
+  QPoint m_cardDragFrom;
+  bool m_cardDragging = false;
+  bool m_cardDragLeft = false;
+  QWidget* m_cardPreview = nullptr;
   struct Entry {
     QPointer<GlassCard> card;
     Anchor anchor;

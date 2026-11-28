@@ -190,6 +190,10 @@ void FloatingLayout::addCard(GlassCard* card, Anchor anchor, const Sizing& sizin
   // A width the user drags (mitcad#529).
   connect(card, &GlassCard::widthDragged, this, [this, card](int width) { setCardWidth(card, width); });
   m_entries.push_back({card, anchor, sizing, -1});
+  // PureCAD: its header dragged moves a side card to the other side.
+  if (QWidget* header = card->headerWidget()) {
+    header->installEventFilter(this);
+  }
   card->setVisible(sizing.shown);
   if (!m_windowed) {
     card->raise();
@@ -513,6 +517,59 @@ void FloatingLayout::hideEvent(QHideEvent* event) {
 }
 
 bool FloatingLayout::eventFilter(QObject* watched, QEvent* event) {
+  // PureCAD: a side card's header dragged across the view moves the card to
+  // that side (top left or top right); Preferences › Layout › Preview panel
+  // placement while dragging shows where it will go before it is let go.
+  if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseMove ||
+      event->type() == QEvent::MouseButtonRelease) {
+    for (Entry& entry : m_entries) {
+      if (entry.card == nullptr || entry.card->headerWidget() != watched) continue;
+      if (entry.anchor != Anchor::TopLeft && entry.anchor != Anchor::TopRight && entry.anchor != Anchor::Right) break;
+      auto* mouse = static_cast<QMouseEvent*>(event);
+      if (event->type() == QEvent::MouseButtonPress && mouse->button() == Qt::LeftButton) {
+        m_cardDrag = entry.card;
+        m_cardDragFrom = mouse->globalPosition().toPoint();
+        m_cardDragging = false;
+      } else if (event->type() == QEvent::MouseMove && m_cardDrag == entry.card) {
+        const QPoint at = mouse->globalPosition().toPoint();
+        if (!m_cardDragging && (at - m_cardDragFrom).manhattanLength() > 12) m_cardDragging = true;
+        if (m_cardDragging) {
+          const bool left = mapFromGlobal(at).x() < width() / 2;
+          m_cardDragLeft = left;
+          if (QSettings().value(QStringLiteral("layout/previewPanelPlacement"), true).toBool()) {
+            if (m_cardPreview == nullptr) {
+              m_cardPreview = new QWidget(this);
+              m_cardPreview->setObjectName(QStringLiteral("panelPlacementPreview"));
+              m_cardPreview->setAttribute(Qt::WA_TransparentForMouseEvents);
+              m_cardPreview->setStyleSheet(QStringLiteral(
+                  "QWidget#panelPlacementPreview { background: rgba(31,79,184,40); border: 2px dashed #1f4fb8; border-radius: 10px; }"));
+            }
+            const QSize size = entry.card->size();
+            const int x = left ? 12 : width() - size.width() - 12;
+            m_cardPreview->setGeometry(x, entry.card->geometry().top(), size.width(), size.height());
+            m_cardPreview->show();
+            m_cardPreview->raise();
+          }
+          return true;
+        }
+      } else if (event->type() == QEvent::MouseButtonRelease && m_cardDrag == entry.card) {
+        const bool moved = m_cardDragging;
+        m_cardDrag = nullptr;
+        m_cardDragging = false;
+        if (m_cardPreview != nullptr) m_cardPreview->hide();
+        if (moved) {
+          const Anchor to = m_cardDragLeft ? Anchor::TopLeft : Anchor::TopRight;
+          if (to != entry.anchor) {
+            qDebug().noquote() << QStringLiteral("Panel %1 moved to the %2")
+                                      .arg(entry.card->objectName(), m_cardDragLeft ? QStringLiteral("left") : QStringLiteral("right"));
+            setCardAnchor(entry.card, to, entry.sizing, 180);
+          }
+          return true;
+        }
+      }
+      break;
+    }
+  }
   if (watched == m_hostWindow.data()) {
     // The window moved, resized or changed (full screen): the cards' windows
     // are placed again, in screen coordinates.
