@@ -187,6 +187,7 @@ struct DocumentSnapshot {
     // The last feature before the marker that made or changed it (the
     // `bodies` query's `last_feature`, mitcad#1704); empty when unknown.
     QString lastFeature;
+    QStringList features; // PureCAD: every feature that set it (Layout › Features under bodies)
     // The face that lies on the print bed (mitcad#731): its name as
     // assigned (empty: none), the faces it finds at the marker, and why it
     // cannot lie on the bed when it cannot.

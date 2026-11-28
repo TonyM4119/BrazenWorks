@@ -2676,6 +2676,7 @@ void BrowserPanel::addComponentRows(QTreeWidgetItem* parent, const DocumentSnaps
   const bool bodiesOn = snapshot.folderShown(component, DocumentSnapshot::Folder::Bodies);
   // A body's row, in the Bodies folder, a folder of it or a construction
   // set.
+  const bool featuresUnderBodies = QSettings().value(QStringLiteral("layout/featuresUnderBodies"), false).toBool();
   const auto addBodyRow = [&](QTreeWidgetItem* into, const QString& uid) {
     const DocumentSnapshot::Body body = snapshot.bodies.value(uid);
     BrowserNode node;
@@ -2704,6 +2705,25 @@ void BrowserPanel::addComponentRows(QTreeWidgetItem* parent, const DocumentSnaps
     }
     QTreeWidgetItem* row = addRow(into, node, QStringLiteral("body"), tip);
     gray(row, drawn);
+    // PureCAD: Preferences › Layout › Features under bodies: the features
+    // that made and changed it, in timeline order, under its row.
+    if (featuresUnderBodies) {
+      for (const QString& uid : body.features) {
+        const DocumentSnapshot::Feature* step = snapshot.feature(uid);
+        if (step == nullptr) continue;
+        BrowserNode child;
+        child.type = BrowserNode::Type::Feature;
+        child.uid = step->uid;
+        child.occurrence = occurrence;
+        child.component = component;
+        child.featureType = step->type;
+        child.name = step->name;
+        const bool off = step->suppressed || step->index >= snapshot.marker;
+        QTreeWidgetItem* stepRow =
+            addRow(row, child, featureIcon(step->type), tr("%1 made or changed %2").arg(step->name, node.name));
+        markFeatureRow(stepRow, *step, {}, off, drawn);
+      }
+    }
     // Bindings (mitcad#809).
     if (body.bound()) {
       QStringList lines;

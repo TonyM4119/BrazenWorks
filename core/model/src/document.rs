@@ -2873,6 +2873,30 @@ impl<K: Kernel> Document<K> {
         last
     }
 
+    /// PureCAD: the features before the marker that set each body, in
+    /// timeline order (Preferences › Layout › Features under bodies).
+    pub fn body_features(&self) -> BTreeMap<BodyUid, Vec<FeatureUid>> {
+        let mut made: BTreeMap<BodyUid, Vec<FeatureUid>> = BTreeMap::new();
+        for result in &self.result.results {
+            if !result.status.is_ok() {
+                continue;
+            }
+            let Some(output) = result.output.as_ref() else {
+                continue;
+            };
+            for head in output.changes.heads() {
+                if let crate::recompute::ChangeHead::Set(body, _) = head {
+                    let features = made.entry(*body).or_default();
+                    if features.last() != Some(&result.uid) {
+                        features.push(result.uid);
+                    }
+                }
+            }
+        }
+        made.retain(|body, _| self.result.bodies.contains_key(body));
+        made
+    }
+
     /// The display name of a body (stored, or the default it would get).
     pub fn body_name(&self, uid: BodyUid) -> String {
         display_names(&self.state, &self.result)

@@ -383,6 +383,9 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
     body.mesh = b.value(QStringLiteral("mesh")).toBool();
     body.folder = b.value(QStringLiteral("folder")).toString(); // mitcad#1802
     body.lastFeature = b.value(QStringLiteral("last_feature")).toString(); // mitcad#1704
+    for (const QJsonValue& made : b.value(QStringLiteral("features")).toArray()) { // PureCAD
+      body.features << made.toString();
+    }
     // The print bed face (mitcad#731).
     const QJsonObject bed = b.value(QStringLiteral("print_bed_face")).toObject();
     body.printBedFace = bed.value(QStringLiteral("face")).toString();

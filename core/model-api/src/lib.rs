@@ -1890,6 +1890,17 @@ impl<K: Kernel> DocumentApi<K> for Document<K> {
                             body["last_feature"] = json!(feature);
                         }
                     }
+                    // PureCAD: every feature that set it (Features under bodies).
+                    let made = self.body_features();
+                    for body in bodies.as_array_mut().into_iter().flatten() {
+                        let features = body["uid"]
+                            .as_str()
+                            .and_then(|uid| uid.parse::<BodyUid>().ok())
+                            .and_then(|uid| made.get(&uid));
+                        if let Some(features) = features {
+                            body["features"] = json!(features);
+                        }
+                    }
                 }
                 bodies
             }
