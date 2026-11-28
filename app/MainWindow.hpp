@@ -2564,6 +2564,7 @@ private:
   TitleBar* m_titleRow = nullptr;
   QTimer* m_topBarWatch = nullptr; // PureCAD: Layout › Top bar at top edge
   bool m_topBarRevealed = false;
+  bool m_onlyTabsHooked = false; // PureCAD: Layout › Show only the ribbon's tabs
   // The Docked top bar (createDockedTopBar): the toolbar panel's holder under the title row, hidden
   // over the Start page as the Floating layout hides the panel; the parts as last logged.
   QWidget* m_dockedPanel = nullptr;

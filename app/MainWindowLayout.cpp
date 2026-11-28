@@ -169,8 +169,19 @@ void MainWindow::applyLayoutSettings(const LayoutSettings& layout) {
   }
   // Window › Ribbon › Only when hovered: View › Toolbar Panel hidden, shown
   // at the view's top edge (MainWindowToolbarPanel.cpp).
-  if (layout.ribbonOnHover != m_toolbarPanelHidden) {
-    setToolbarPanelHiddenEverywhere(layout.ribbonOnHover);
+  // PureCAD: Toolbar tabs › Show only the ribbon's tabs: the groups hidden
+  // as Only when hovered hides them, a tab's click opening them.
+  const bool panelHidden = layout.ribbonOnHover || layout.onlyRibbonTabs;
+  if (panelHidden != m_toolbarPanelHidden) {
+    setToolbarPanelHiddenEverywhere(panelHidden);
+  }
+  if (m_ribbon != nullptr && !m_onlyTabsHooked) {
+    m_onlyTabsHooked = true;
+    connect(m_ribbon, &Ribbon::tabChanged, this, [this](const QString&) {
+      if (m_toolbarPanelHidden && LayoutSettings::load().onlyRibbonTabs && !toolbarPanelRevealed()) {
+        revealToolbarPanel();
+      }
+    });
   }
   // Window › Other panels: the Browser's and the History's cards hidden
   // until the pointer is over them, as the navigation bar's can be.
