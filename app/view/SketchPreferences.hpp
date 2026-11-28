@@ -41,9 +41,9 @@ struct SketchPrefs {
   bool dimensionNewShapes = false;
   bool placeFromOrigin = false;
   bool scaleAboutOrigin = false;
-  bool shortcutAgainCloses = true;
+  bool shortcutAgainCloses = false; // PureCAD: off restarts the tool, as before
   bool shortcutAgainSwitchesMode = false;
-  bool buttonEndsRunningTool = true;
+  bool buttonEndsRunningTool = false; // PureCAD: off restarts the tool, as before
   bool projectAsConstruction = false;
   bool askProjectOptions = true;
   bool olderMoveHandles = false;

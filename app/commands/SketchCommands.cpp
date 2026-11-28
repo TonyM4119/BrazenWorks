@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include <QSettings>
+#include <QHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QFontDatabase>
@@ -2377,6 +2379,42 @@ void registerSketchCommands(CommandRegistry& registry, SketchController& c) {
                                    const QList<QKeySequence>& alternates = {}) {
     CommandDef def = sketchCommand(spec.id, spec.name, spec.icon, kind);
     def.run = spec.run;
+    if (kind == CommandDef::Kind::Tool) {
+      // PureCAD: Preferences › Sketch › a running tool's shortcut or button
+      // again: Shortcut again switches mode (the next of its family),
+      // Pressing an active tool's shortcut again closes it, Clicking the
+      // running tool's button ends it.
+      static const QHash<QString, QString> nextMode{
+          {"sketch.rectangle", "sketch.rectangle_3pt"}, {"sketch.rectangle_3pt", "sketch.rectangle_center"},
+          {"sketch.rectangle_center", "sketch.rectangle"}, {"sketch.circle", "sketch.circle_2pt"},
+          {"sketch.circle_2pt", "sketch.circle_3pt"}, {"sketch.circle_3pt", "sketch.circle_2tangent"},
+          {"sketch.circle_2tangent", "sketch.circle_3tangent"}, {"sketch.circle_3tangent", "sketch.circle"},
+          {"sketch.arc", "sketch.arc_center"}, {"sketch.arc_center", "sketch.arc_tangent"},
+          {"sketch.arc_tangent", "sketch.arc"}, {"sketch.polygon", "sketch.polygon_inscribed"},
+          {"sketch.polygon_inscribed", "sketch.polygon_edge"}, {"sketch.polygon_edge", "sketch.polygon"},
+          {"sketch.slot", "sketch.slot_overall"}, {"sketch.slot_overall", "sketch.slot_center"},
+          {"sketch.slot_center", "sketch.slot_arc"}, {"sketch.slot_arc", "sketch.slot_arc_center"},
+          {"sketch.slot_arc_center", "sketch.slot"}};
+      const QString id = QString::fromLatin1(spec.id);
+      def.run = [&registry, &c, run = spec.run, name = spec.name, id] {
+        if (c.toolName() == name) {
+          const QSettings store;
+          const QString next = nextMode.value(id);
+          if (!next.isEmpty() && store.value(QStringLiteral("sketchPrefs/shortcutAgainSwitchesMode"), false).toBool()) {
+            if (const CommandDef* other = registry.find(next); other != nullptr && other->run) {
+              other->run();
+              return;
+            }
+          }
+          if (store.value(QStringLiteral("sketchPrefs/shortcutAgainCloses"), false).toBool() ||
+              store.value(QStringLiteral("sketchPrefs/buttonEndsRunningTool"), false).toBool()) {
+            c.stopTool();
+            return;
+          }
+        }
+        run();
+      };
+    }
     def.shortcut = spec.shortcut;
     def.alternates = alternates;
     def.tooltip = spec.tooltip;
