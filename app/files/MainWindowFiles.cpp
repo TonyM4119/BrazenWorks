@@ -730,6 +730,17 @@ void MainWindow::openExternalFile(const QString& path) {
 
 namespace {
 
+// PureCAD: Preferences › Sketch › Largest sketch: the most points and
+// curves an inserted drawing may bring into one sketch; the reason when
+// `result` (an import's answer) brings more.
+QString largestSketchRefusal(const QJsonObject& result) {
+  const int limit = std::clamp(QSettings().value(QStringLiteral("sketchPrefs/largestSketch"), 20000).toInt(), 100, 200000);
+  const qsizetype count = result.value(QStringLiteral("entities")).toArray().size();
+  return count > limit ? QObject::tr("The drawing has %1 points and curves, more than the largest sketch (%2, "
+                                     "Preferences › Sketch).").arg(count).arg(limit)
+                       : QString();
+}
+
 // PureCAD: Preferences › Design › Reuse imports I've opened before: an
 // import opened as a design is kept as a design file in the cache folder,
 // by its file's path, size and time; opened again unchanged, the kept
@@ -821,6 +832,9 @@ bool MainWindow::startImportedDocument(const QString& path, QString& error) {
                                   : run(cmd("sketch.import_dxf", {{QStringLiteral("sketch"), sketch},
                                                                  {QStringLiteral("path"), file},
                                                                  {QStringLiteral("unit"), QStringLiteral("mm")}}));
+      if (const QString refused = largestSketchRefusal(result); !refused.isEmpty()) {
+        throw std::runtime_error(refused.toStdString());
+      }
       run(cmd("merge_undo", {{QStringLiteral("depth"), 0},
                               {QStringLiteral("label"), tr("Insert %1").arg(name)}}));
     } else {
@@ -1537,6 +1551,12 @@ bool MainWindow::importDrawing(const QString& path, bool interactive, QString* e
       *error = m_lastError;
       return false;
     }
+    if (const QString refused = largestSketchRefusal(result); !refused.isEmpty()) {
+      runCommand(cmd("undo"));
+      refreshScene();
+      *error = refused;
+      return false;
+    }
     refreshScene();
     report(result, m_sketch->uid());
     return true;
@@ -1592,8 +1612,10 @@ bool MainWindow::importDrawing(const QString& path, bool interactive, QString* e
   }
   const QString sketch = created.value(QStringLiteral("uid")).toString();
   QJsonObject result;
-  if (!runCommand(importCommand(sketch, choice), &result)) {
-    const QString reason = m_lastError;
+  const bool imported = runCommand(importCommand(sketch, choice), &result);
+  const QString tooLarge = imported ? largestSketchRefusal(result) : QString();
+  if (!imported || !tooLarge.isEmpty()) {
+    const QString reason = imported ? tooLarge : m_lastError;
     while (undoDepth() > depth) {
       runCommand(cmd("undo"));
     }
@@ -1715,6 +1737,12 @@ bool MainWindow::importPointFile(const QString& path, bool interactive, QString*
       *error = m_lastError;
       return false;
     }
+    if (const QString refused = largestSketchRefusal(result); !refused.isEmpty()) {
+      runCommand(cmd("undo"));
+      refreshScene();
+      *error = refused;
+      return false;
+    }
     refreshScene();
     report(result, m_sketch->uid());
     return true;
@@ -1768,8 +1796,10 @@ bool MainWindow::importPointFile(const QString& path, bool interactive, QString*
   }
   const QString sketch = created.value(QStringLiteral("uid")).toString();
   QJsonObject result;
-  if (!runCommand(importCommand(sketch, choice), &result)) {
-    const QString reason = m_lastError;
+  const bool imported = runCommand(importCommand(sketch, choice), &result);
+  const QString tooLarge = imported ? largestSketchRefusal(result) : QString();
+  if (!imported || !tooLarge.isEmpty()) {
+    const QString reason = imported ? tooLarge : m_lastError;
     while (undoDepth() > depth) {
       runCommand(cmd("undo"));
     }
