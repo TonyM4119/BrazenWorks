@@ -10,6 +10,7 @@
 
 #include "MainWindow.hpp"
 
+#include <cmath>
 #include <exception>
 #include <memory>
 #include <utility>
@@ -27,7 +28,9 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QScrollArea>
+#include <QSettings>
 #include <QStackedWidget>
 #include <QTextEdit>
 #include <QToolButton>
@@ -46,10 +49,12 @@
 #include "framework/CommandRegistry.hpp"
 #include "framework/FloatingLayout.hpp"
 #include "framework/GlassCard.hpp"
+#include "framework/Icons.hpp"
 #include "framework/MessageBand.hpp"
 #include "framework/ModelShapes.hpp"
 #include "framework/Ribbon.hpp"
 #include "framework/TestSync.hpp"
+#include "framework/UiSizes.hpp"
 #include "sketch/Sketch3dController.hpp"
 #include "sketch/Sketch3dModel.hpp"
 #include "sketch/Sketch3dPalette.hpp"
@@ -274,8 +279,119 @@ void MainWindow::setUpSketch3d() {
   m_sketchKind2d->setChecked(true);
   connect(m_sketchKind2d, &QToolButton::clicked, this, [this] { setSketchKind(false); });
   connect(m_sketchKind3d, &QToolButton::clicked, this, [this] { setSketchKind(true); });
+  // PureCAD: Create Sketch shows as a panel while it waits for the plane
+  // (as SolidCraft's): its title and close button, what to click, the kind
+  // row, the Plane field, which origin planes this view shows edge-on, and
+  // Cancel and OK (OK waits for the pick, which starts the sketch itself).
+  m_createSketchBox = new QWidget;
+  m_createSketchBox->setObjectName(QStringLiteral("createSketchPanel"));
+  auto* box = new QVBoxLayout(m_createSketchBox);
+  box->setContentsMargins(0, 0, 0, 4);
+  box->setSpacing(8);
+  auto* header = new QHBoxLayout;
+  auto* icon = new QLabel;
+  icon->setPixmap(themeIcon(QStringLiteral("sketch")).pixmap(uiIconSize(24, 24), devicePixelRatioF()));
+  header->addWidget(icon);
+  auto* title = new QLabel(QStringLiteral("<b>%1</b>").arg(tr("Create Sketch").toHtmlEscaped()));
+  header->addWidget(title, 1);
+  auto* close = new QToolButton;
+  close->setObjectName(QStringLiteral("createSketchClose"));
+  close->setText(QStringLiteral("\u2715"));
+  close->setAutoRaise(true);
+  close->setFocusPolicy(Qt::NoFocus);
+  close->setToolTip(tr("Cancel Create Sketch (Esc)"));
+  connect(close, &QToolButton::clicked, this, [this] { cancel(); });
+  header->addWidget(close, 0, Qt::AlignTop);
+  box->addLayout(header);
+  auto* prompt = new QLabel(tr("Click a plane or planar face"));
+  prompt->setObjectName(QStringLiteral("createSketchPrompt"));
+  prompt->setForegroundRole(QPalette::PlaceholderText);
+  prompt->setWordWrap(true);
+  box->addWidget(prompt);
+  box->addWidget(m_sketchKindRow);
+  auto* planeRow = new QHBoxLayout;
+  planeRow->addWidget(new QLabel(tr("Plane")));
+  planeRow->addStretch(1);
+  auto* plane = new QPushButton(tr("Select"));
+  plane->setObjectName(QStringLiteral("createSketchPlane"));
+  plane->setCheckable(true);
+  plane->setChecked(true); // the view waits for it
+  plane->setFocusPolicy(Qt::NoFocus);
+  plane->setMinimumWidth(uiRoomSize(140));
+  plane->setToolTip(tr("Click a plane or a planar face in the view, or a plane in the Browser"));
+  connect(plane, &QPushButton::clicked, plane, [plane] { plane->setChecked(true); });
+  planeRow->addWidget(plane);
+  box->addLayout(planeRow);
+  m_createSketchNote = new QLabel;
+  m_createSketchNote->setObjectName(QStringLiteral("createSketchNote"));
+  m_createSketchNote->setWordWrap(true);
+  m_createSketchNote->setForegroundRole(QPalette::PlaceholderText);
+  m_createSketchNote->hide();
+  box->addWidget(m_createSketchNote);
+  auto* buttons = new QHBoxLayout;
+  buttons->addStretch(1);
+  auto* cancelButton = new QPushButton(tr("Cancel"));
+  cancelButton->setObjectName(QStringLiteral("createSketchCancel"));
+  auto* ok = new QPushButton(tr("OK"));
+  ok->setObjectName(QStringLiteral("createSketchOk"));
+  ok->setEnabled(false);
+  ok->setToolTip(tr("The sketch starts on the plane you click"));
+  for (QPushButton* button : {cancelButton, ok}) {
+    button->setFocusPolicy(Qt::NoFocus);
+    button->setAutoDefault(false);
+    buttons->addWidget(button);
+  }
+  connect(cancelButton, &QPushButton::clicked, this, [this] { cancel(); });
+  box->addLayout(buttons);
   m_sketchKindRow->hide();
-  column->insertWidget(0, m_sketchKindRow);
+  m_createSketchBox->hide();
+  column->insertWidget(0, m_createSketchBox);
+  // The note follows the view while the pick waits (a frame drawn).
+  connect(m_viewer, &OcctViewer::viewChanged, this, [this] {
+    if (m_createSketchBox != nullptr && m_createSketchBox->isVisible()) {
+      updateCreateSketchNote();
+    }
+  });
+}
+
+void MainWindow::updateCreateSketchNote() {
+  if (m_createSketchNote == nullptr) {
+    return;
+  }
+  // An origin plane is seen edge-on when the view looks along it: its
+  // normal square to the view's direction. It cannot be clicked in the view.
+  const gp_Dir view = m_viewer->viewDirection();
+  const struct {
+    const char* name;
+    gp_Dir normal;
+  } planes[] = {{"XY", gp_Dir(0, 0, 1)}, {"XZ", gp_Dir(0, 1, 0)}, {"YZ", gp_Dir(1, 0, 0)}};
+  QStringList edgeOn;
+  for (const auto& origin : planes) {
+    if (std::abs(view.Dot(origin.normal)) < 1e-3) {
+      edgeOn << QString::fromLatin1(origin.name);
+    }
+  }
+  if (edgeOn.isEmpty()) {
+    m_createSketchNote->hide();
+    return;
+  }
+  QString text = edgeOn.size() == 1
+                     ? tr("%1 is seen edge-on from this view, so it cannot be clicked here.").arg(edgeOn.first())
+                     : tr("%1 are seen edge-on from this view, so they cannot be clicked here.")
+                           .arg(edgeOn.join(QStringLiteral(", ")));
+  text += QLatin1Char(' ');
+  // Keep the view (When a sketch ends) leaves the view square to the last
+  // sketch's plane: say how to change that.
+  if (QSettings().value(QStringLiteral("sketchPrefs/whenSketchEnds"), 0).toInt() != 0) {
+    text += tr("Pick %1 in the Browser's Origin folder, or choose Return to the view before in "
+               "Preferences › Sketch › When a sketch ends.")
+                .arg(edgeOn.size() == 1 ? tr("it") : tr("them"));
+  } else {
+    text += tr("Pick %1 in the Browser's Origin folder, or turn the view.")
+                .arg(edgeOn.size() == 1 ? tr("it") : tr("them"));
+  }
+  m_createSketchNote->setText(text);
+  m_createSketchNote->show();
 }
 
 void MainWindow::setSketchKind(bool spatial) {
@@ -296,6 +412,12 @@ void MainWindow::showSketchKindRow(bool shown) {
     return;
   }
   m_sketchKindRow->setVisible(shown);
+  if (m_createSketchBox != nullptr) {
+    m_createSketchBox->setVisible(shown);
+    if (shown) {
+      updateCreateSketchNote();
+    }
+  }
   updateCommandCard();
   m_originClearArmed = shown;
   m_originClearMoving = false;

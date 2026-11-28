@@ -1222,6 +1222,7 @@ private:
   void setUpSketch3d();
   void setSketchKind(bool spatial);
   void showSketchKindRow(bool shown);
+  void updateCreateSketchNote(); // PureCAD: the origin planes seen edge-on
   void createSpatialSketch(const QJsonObject& fields);
   void enterSketch3d(const QString& uid, bool existing, const QString& picked = QString());
   // Whether a feature is a 3D sketch (also the one just created, before the
@@ -2591,6 +2592,10 @@ private:
   sketch::Sketch3dPalette* m_palette3d = nullptr;
   QWidget* m_palette3dPage = nullptr;
   QWidget* m_sketchKindRow = nullptr;
+  // PureCAD: Create Sketch's panel while it waits for the plane (holds the
+  // kind row), its edge-on note and Plane field.
+  QWidget* m_createSketchBox = nullptr;
+  QLabel* m_createSketchNote = nullptr;
   QToolButton* m_sketchKind2d = nullptr;
   QToolButton* m_sketchKind3d = nullptr;
   bool m_sketchSpatial = false;
