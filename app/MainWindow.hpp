@@ -198,6 +198,8 @@ class VersionWatermark;
 // CommandSession; sketch mode is SketchController's; the browser, the
 // timeline and the parameters dialog are BrowserController's (U3). The
 // window holds the document, the selection and the modes.
+struct LibraryChoice; // files/LibraryDialogs.hpp
+
 class MainWindow : public QMainWindow, public SketchHost, public DocumentHost {
   Q_OBJECT
 
@@ -206,6 +208,9 @@ public:
   void checkLinksOnReturn() { checkLinkedFiles(); }
   // PureCAD: the design's views as tabs over the view (MainWindowViewTabs.cpp).
   void updateViewTabs();
+  // PureCAD: Layout › Show parts library (MainWindowLibraries.cpp).
+  void updatePartsLibrary(bool shown);
+  GlassCard* m_partsLibraryCard = nullptr;
   void noteViewOpened();
   void restoreViewTabs();
   QString currentViewKey() const;
@@ -1843,6 +1848,7 @@ private:
   // Browse Components (mitcad#1283) on its Installed view, or (`community`)
   // on Community: Insert from Library and Community Library open it so.
   void browseComponents(bool community);
+  void insertLibraryChoice(const LibraryChoice& choice, const Selection& before); // PureCAD: shared
   void showLibraryParts();
   void manageLibraries();
   void publishToLibrary();

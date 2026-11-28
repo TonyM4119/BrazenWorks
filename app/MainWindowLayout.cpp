@@ -103,6 +103,7 @@ NavigationIdle* idleOf(GlassCard* card) {
 
 void MainWindow::applyLayoutSettings(const LayoutSettings& layout) {
   updateViewTabs(); // PureCAD: Design tabs
+  updatePartsLibrary(layout.partsLibrary); // PureCAD: Show parts library
   // PureCAD: Window › Top bar: Always, or At top edge: hidden until the
   // pointer comes to the view's top edge, then over the view until it
   // leaves the bar.
