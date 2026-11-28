@@ -263,8 +263,11 @@ CommandDef arrangeCommand(const CommandContext& context) {
 
   def.load = [](const QJsonObject& feature, CommandState& state, const CommandContext& context) {
     // A number as a value field shows it.
-    const auto number = [&state](const QString& key, double value, const char* unit) {
-      state.setText(key, QString::number(value) + QString::fromLatin1(unit));
+    // A length in the design's units (an inch design shows 0.25 in, not
+    // 6.35 mm); a count as it is.
+    const auto number = [&state, &context](const QString& key, double value, const char* unit) {
+      const bool length = QLatin1String(unit) == QLatin1String(" mm");
+      state.setText(key, length ? lengthText(value, context) : QString::number(value));
       state.setValue(key, value);
     };
     const auto rowKey = [](int i, const char* id) { return CommandState::rowKey(kObjects, i, QString::fromLatin1(id)); };
