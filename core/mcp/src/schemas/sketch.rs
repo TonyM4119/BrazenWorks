@@ -523,7 +523,8 @@ fn planar(name: &str) -> Option<Value> {
                 "value": value_input("Its value; left out: what it measures now"),
                 "driven": flag(false, "Only measures"),
                 "text": position("Where its value is shown"),
-                "scale_sketch": flag(false, "The first driving dimension scales the sketch to itself")
+                "scale_sketch": flag(false, "The first driving dimension scales the sketch to itself"),
+                "scale_about_middle": flag(false, "That scale about the sketch's own middle, not its origin")
             },
             "required": ["sketch", "dimension"],
             "examples": [{"cmd": "sketch.add_dimension", "sketch": "F1", "dimension": {"type": "distance", "a": "p1", "b": "p2"}, "value": "w"}]
@@ -770,6 +771,7 @@ fn planar(name: &str) -> Option<Value> {
                 "source": {"type": ["string", "object"], "description": "An edge, face or vertex name of a body before the sketch, {\"sketch\": \"F1\", \"curve\": \"c4\"}, {\"sketch\": \"F1\", \"point\": \"p3\"}, {\"sketch\": \"F1\"} or {\"feature\": \"F5\"}; left out only for a whole body's section"},
                 "body": text("The body of a topological source (F2.b0)"),
                 "linked": flag(false, "Follows its source when the model changes"),
+                "construction": flag(false, "The projected curves come in as construction geometry"),
                 "occurrence": text("Another component's geometry: the occurrence path that shows it"),
                 "context": text("Where the active component is seen"),
                 "section": flag(false, "Where the sketch's plane cuts the source instead")

@@ -211,12 +211,14 @@ void MainWindow::updateRenderWorkspace(const QString& tab) {
       TestSync::singleShot(100, this, [this] { logRenderDockPlaces(true); });
     }
     m_renderWorkspace->setOpen(true);
+    noteViewOpened(); // PureCAD: the view tabs follow
     qDebug().noquote() << QStringLiteral("Render workspace panels: %1")
                               .arg(m_floating != nullptr ? names.join(QStringLiteral(", "))
                                                          : QStringLiteral("renderLeftPanel, renderSettingsPanel, "
                                                                           "renderBarPanel (docked)"));
   } else {
     m_renderWorkspace->setOpen(false);
+    updateViewTabs(); // PureCAD
     if (m_floating != nullptr) {
       // A drawing that opened meanwhile keeps its Drawings card
       // (mitcad#1008, mitcad#1990).

@@ -9,6 +9,11 @@
 #include <tuple>
 #include <utility>
 
+#include <QFormLayout>
+#include <QDoubleSpinBox>
+#include <QDialogButtonBox>
+#include <QDialog>
+#include <QElapsedTimer>
 #include <QAction>
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -45,6 +50,19 @@
 
 namespace mitcad::sketch {
 namespace {
+
+// PureCAD: Preferences › Sketch › Center and midpoint guides, read at most
+// once a second.
+bool sketchMidpointSnaps() {
+  static QElapsedTimer age;
+  static bool on = true;
+  if (!age.isValid() || age.elapsed() > 1000) {
+    on = QSettings().value(QStringLiteral("sketchPrefs/centerGuides"), true).toBool();
+    age.start();
+  }
+  return on;
+}
+
 
 // Shift+Return and Shift+Enter in a sketch value editor (mitcad#2090):
 // accepted as Enter accepts it, marked to replace what blocks the new
@@ -84,8 +102,29 @@ constexpr double kDragPixels = kClickPixels;
 // A point dragged with these held goes where it is dropped, without
 // snapping (mitcad#1538): Shift, or Alt where the desktop leaves Alt-drags
 // to the application, as the drawing sheet's tools.
-bool dragsFreely(Qt::KeyboardModifiers modifiers) {
-  return modifiers.testFlag(Qt::ShiftModifier) || modifiers.testFlag(Qt::AltModifier);
+bool dragsFreely(Qt::KeyboardModifiers modifiers, bool onlySaved = false) {
+  // PureCAD: Preferences › Sketch › Hold to stop snapping: Ctrl/Cmd or Alt,
+  // Ctrl/Cmd, Alt or Shift once saved; Shift or Alt as before until then.
+  static QElapsedTimer age;
+  static int key = -1;
+  if (!age.isValid() || age.elapsed() > 1000) {
+    const QSettings store;
+    key = store.contains(QStringLiteral("sketchPrefs/stopSnappingKey"))
+              ? store.value(QStringLiteral("sketchPrefs/stopSnappingKey")).toInt()
+              : -1;
+    age.start();
+  }
+  const bool ctrl = modifiers.testFlag(Qt::ControlModifier) || modifiers.testFlag(Qt::MetaModifier);
+  const bool alt = modifiers.testFlag(Qt::AltModifier);
+  const bool shift = modifiers.testFlag(Qt::ShiftModifier);
+  if (onlySaved && key < 0) return false;
+  switch (key) {
+  case 0: return ctrl || alt;
+  case 1: return ctrl;
+  case 2: return alt;
+  case 3: return shift;
+  default: return shift || alt;
+  }
 }
 // Sketch geometry this near the cursor is under it.
 constexpr double kPointPixels = 8.0;
@@ -1393,6 +1432,8 @@ void SketchController::logGlyphs() {
 // ---------------------------------------------------------------------------
 // Tools
 
+QString SketchController::toolName() const { return m_tool ? m_tool->name() : QString(); }
+
 void SketchController::startTool(std::unique_ptr<SketchTool> tool) {
   stopTool();
   m_tool = std::move(tool);
@@ -1915,9 +1956,7 @@ void SketchController::editDimension(const QString& id) {
   if (!named.isEmpty()) {
     text = QStringLiteral("%1 = %2").arg(named, text);
   }
-  openValueEditor(
-      rect.center(), text, kind,
-      [this, id, named](const QString& expression) {
+  const auto accept = [this, id, named](const QString& expression) {
         // The `name = ` deleted: the parameter gets its automatic name back
         // in the same undo step (mitcad#1577).
         const bool unname = !named.isEmpty() && namedPrefix(expression).isEmpty();
@@ -1973,7 +2012,37 @@ void SketchController::editDimension(const QString& id) {
         qDebug().noquote() << QStringLiteral("Dimension %1 = %2 (%3)")
                                   .arg(id, expression, changed != nullptr ? changed->parameter : QString());
         noteKeptParameters(result);
-      },
+      };
+  // PureCAD: Preferences › Sketch › Dimension values In a window: the value
+  // in a small window, its arrows stepping by the length or angle step.
+  if (QSettings().value(QStringLiteral("sketchPrefs/dimensionInWindow"), false).toBool() && named.isEmpty()) {
+    QDialog window(m_viewer.window());
+    window.setWindowTitle(tr("Dimension"));
+    auto* rows = new QFormLayout(&window);
+    auto* value = new QDoubleSpinBox(&window);
+    value->setObjectName(QStringLiteral("dimensionWindowValue"));
+    value->setDecimals(4);
+    value->setRange(kind == FieldSpec::Kind::Angle ? -360.0 : -1e7, kind == FieldSpec::Kind::Angle ? 360.0 : 1e7);
+    const QSettings store;
+    value->setSingleStep(kind == FieldSpec::Kind::Angle
+                             ? store.value(QStringLiteral("sketchPrefs/windowAngleStep"), 1.0).toDouble()
+                             : store.value(QStringLiteral("sketchPrefs/windowLengthStep"), 1.0).toDouble() / m_unitScale);
+    value->setSuffix(kind == FieldSpec::Kind::Angle ? QStringLiteral(" deg") : QLatin1Char(' ') + lengthUnit());
+    value->setValue(kind == FieldSpec::Kind::Angle ? d->measured * 180.0 / kPi : d->measured / m_unitScale);
+    rows->addRow(m_overlay->dimensionTooltip(*d), value);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &window);
+    connect(buttons, &QDialogButtonBox::accepted, &window, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &window, &QDialog::reject);
+    rows->addRow(buttons);
+    value->selectAll();
+    if (window.exec() == QDialog::Accepted) {
+      accept(QString::number(value->value(), 'g', 12) + value->suffix());
+    }
+    return;
+  }
+  openValueEditor(
+      rect.center(), text, kind,
+      accept,
       d->driven ? QString() : d->parameter,
       // Up and Down stop where the dimension's kind does (mitcad#1254).
       sketchDimensionStepLimit(d->type, d->signedOffset), !named.isEmpty());
@@ -3031,13 +3100,19 @@ QString SketchController::entityAt(const QPointF& screen, unsigned filter) const
   const bool body = (filter & PickBody) != 0;
   const bool axes = (filter & PickAxes) != 0;
   if (filter & PickPoints) {
+    const bool preferMovable = QSettings().value(QStringLiteral("sketchPrefs/preferMovablePoints"), false).toBool();
     for (const PointData& p : m_model.points) {
       // An axis line's far end is not shown (mitcad#500).
       if (!p.axis.isEmpty()) {
         continue;
       }
-      const double d = screenDistance(toScreen(p.at), screen);
-      if (d <= kPointPixels && d < bestDistance) {
+      double d = screenDistance(toScreen(p.at), screen);
+      // PureCAD: Preferences › Sketch › Prefer movable points where they
+      // overlap: a fixed point loses a tie (within 2 px) to a free one.
+      if (p.fixed && preferMovable) {
+        d += 2.0;
+      }
+      if (d <= kPointPixels + (p.fixed && preferMovable ? 2.0 : 0.0) && d < bestDistance) {
         best = p.id;
         bestDistance = d;
       }
@@ -3803,7 +3878,8 @@ void SketchController::updateCursor(const QPointF& position) {
     setPointerText(QString());
     return;
   }
-  if (m_tool && m_tool->snaps()) {
+  // PureCAD: the saved Hold to stop snapping key also frees the tools' point.
+  if (m_tool && m_tool->snaps() && !dragsFreely(QGuiApplication::keyboardModifiers(), true)) {
     SnapSettings settings;
     settings.model = &m_model;
     settings.toScreen = [this](const V2& p) { return toScreen(p); };
@@ -3822,6 +3898,13 @@ void SketchController::updateCursor(const QPointF& position) {
     // is held.
     settings.extensions = m_extensionSnap && !dragsFreely(QGuiApplication::keyboardModifiers());
     settings.acquired = m_acquired;
+    settings.midpoints = sketchMidpointSnaps(); // PureCAD
+    {
+      const QSettings store; // PureCAD: Sketch › guides from points
+      settings.lineUp = store.value(QStringLiteral("sketchPrefs/lineUpPoints"), false).toBool();
+      settings.pointGuides = store.value(QStringLiteral("sketchPrefs/pointGuides"), false).toBool();
+      settings.guideCrossings = store.value(QStringLiteral("sketchPrefs/guideCrossings"), false).toBool();
+    }
     m_snap = snap(settings, *raw, position);
   } else {
     m_snap = Snap();

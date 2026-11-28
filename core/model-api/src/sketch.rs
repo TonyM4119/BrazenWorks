@@ -348,6 +348,11 @@ named_enum! {
             /// (mitcad#860, `scale.rs`): the application's preference.
             #[serde(default)]
             scale_sketch: bool,
+            /// PureCAD: that scale about the sketch's own middle instead
+            /// of its origin (Preferences › Sketch › Scale about the sketch
+            /// origin off).
+            #[serde(default)]
+            scale_about_middle: bool,
         },
         "sketch.set_dimension" => SetDimension {
             sketch: FeatureUid,
@@ -561,6 +566,11 @@ named_enum! {
             /// section (Intersect, mitcad#736).
             #[serde(default)]
             section: bool,
+            /// PureCAD: the projected curves come in as construction
+            /// geometry (Preferences › Sketch › Project references as
+            /// construction geometry), in the same undo step.
+            #[serde(default)]
+            construction: bool,
         },
         // Sketch mode (U2): a dimension's value dragged to another place.
         "sketch.set_dimension_text" => SetDimensionText {
@@ -1938,7 +1948,9 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                 occurrence,
                 context,
                 section,
+                construction,
             } => {
+                let depth = self.undo_depth();
                 let occurrence = occurrence.as_ref().map(|o| &o.0[..]);
                 let context = context.as_ref().map(|c| &c.0[..]);
                 let topo = match &source {
@@ -1997,6 +2009,23 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                         ));
                     }
                 };
+                // PureCAD: the new curves as construction geometry, one step.
+                if construction {
+                    let curves: Vec<_> = report
+                        .entities
+                        .iter()
+                        .filter_map(|r| match r {
+                            Ref::Curve(id) => Some(*id),
+                            Ref::Point(_) => None,
+                        })
+                        .collect();
+                    if !curves.is_empty() {
+                        self.edit_sketch(sketch, "Construction", |edit| {
+                            edit.set_construction(&curves, true)
+                        })?;
+                        self.merge_undo(depth, "Project");
+                    }
+                }
                 report_json(&report, self.sketch_def(sketch))
             }
             SketchCommand::ImportDxf {
@@ -4045,6 +4074,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     driven,
                     text,
                     scale_sketch,
+                    scale_about_middle,
                     ..
                 } => {
                     let before = edit.redundancy().ok();
@@ -4061,7 +4091,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                         edit.require_needed(before)?;
                     }
                     let scaled = match first {
-                        Some(measured) => edit.scale_to_dimension(id, measured)?,
+                        Some(measured) => edit.scale_to_dimension_about(id, measured, !scale_about_middle)?,
                         None => None,
                     };
                     if let Some(factor) = scaled {

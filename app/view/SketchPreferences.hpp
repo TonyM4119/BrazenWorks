@@ -24,7 +24,7 @@ namespace mitcad {
 struct SketchPrefs {
   // SNAPPING AND GUIDES
   bool centerGuides = true;
-  bool pointGuides = true;
+  bool pointGuides = false; // PureCAD: off as the sketch snapped before
   bool guideCrossings = false;
   bool lineUpPoints = false;
   bool shiftSquare = false;
@@ -35,15 +35,15 @@ struct SketchPrefs {
   bool centerArcFollowsCursor = true;
   bool extendedConstructionLines = true;
   bool classicConstructionLines = false;
-  bool mirrorUsesPreselectedLine = true;
+  bool mirrorUsesPreselectedLine = false; // PureCAD: off keeps Mirror as before
   bool clickInsideProfilePicksShapes = false;
-  bool ellipsesWithAxes = true;
+  bool ellipsesWithAxes = false; // PureCAD: off draws the ellipse alone, as before
   bool dimensionNewShapes = false;
   bool placeFromOrigin = false;
-  bool scaleAboutOrigin = false;
-  bool shortcutAgainCloses = true;
+  bool scaleAboutOrigin = true;  // PureCAD: on, as the first dimension scaled before
+  bool shortcutAgainCloses = false; // PureCAD: off restarts the tool, as before
   bool shortcutAgainSwitchesMode = false;
-  bool buttonEndsRunningTool = true;
+  bool buttonEndsRunningTool = false; // PureCAD: off restarts the tool, as before
   bool projectAsConstruction = false;
   bool askProjectOptions = true;
   bool olderMoveHandles = false;
@@ -56,22 +56,22 @@ struct SketchPrefs {
   QString dimensionColor = QStringLiteral("#822a6e");
   bool dimensionRim = true;
   int largestSketch = 20000;        // points or curves
-  bool stateIcons = true;
+  bool stateIcons = false; // PureCAD: off draws the badge as before
   bool conflictColor = true;
   bool hideGlyphsZoomedOut = true;
   int glyphSize = 100;              // percent
   // OPENING AND CLOSING
   bool faceActivatesPart = false;
   bool turnToFace = true;
-  bool doubleEscFinishes = true;
-  int whenSketchEnds = 1;           // 0 Return to the view before, 1 Keep, 2 Unless turned
+  bool doubleEscFinishes = false;   // off: UI tests and habits press Esc twice
+  int whenSketchEnds = 0;           // 0 Return to the view before (as before), 1 Keep, 2 Unless turned
   // SELECTING
   bool clickSelectsBodies = false;  // Click selects: Faces and edges or Whole bodies
   bool shiftAddsOnly = false;       // Shift adds only; Ctrl / Cmd toggles
-  bool preferMovablePoints = true;
+  bool preferMovablePoints = false; // PureCAD: off picks as before
   bool edgesThroughFaces = false;
   bool sketch3dCurvePoints = false;
-  bool selectOtherHidden = true;
+  bool selectOtherHidden = false; // PureCAD: off lists as before
   bool altFreesArrows = true;
 
   static SketchPrefs load() {

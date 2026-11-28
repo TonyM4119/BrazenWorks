@@ -164,7 +164,15 @@ protected:
   void mousePressEvent(QMouseEvent* event) override;
   void mouseDoubleClickEvent(QMouseEvent* event) override;
 
+public:
+  // PureCAD: the logo drawn again (Preferences › Appearance › Logo).
+  void refreshLogo();
+
+protected:
+  void changeEvent(QEvent* event) override;
+
 private:
+  QLabel* m_logo = nullptr; // PureCAD: the brand's logo
   // The macOS toolbar row: where the document's name and its state go,
   // between the tabs (or the group after them) and the indicator (or the
   // search field), in the middle of the row when they fit there; `valid`

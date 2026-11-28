@@ -1,0 +1,182 @@
+{
+  "comment": "PureCAD: the Surface tab as MitCad 0.75 had it, before the Fusion layout (Preferences \u203a Layout \u203a Use legacy Surface toolbar).",
+  "tab": {
+    "tab": "SURFACE",
+    "groups": [
+      {
+        "group": "CREATE",
+        "entries": [
+          {
+            "command": "sketch.create",
+            "button": true,
+            "repeat": true
+          },
+          "-",
+          {
+            "command": "surface.extrude",
+            "button": true
+          },
+          {
+            "command": "surface.revolve",
+            "button": true
+          },
+          {
+            "command": "surface.sweep",
+            "button": true
+          },
+          {
+            "command": "surface.loft",
+            "button": true
+          },
+          "surface.helix",
+          "-",
+          {
+            "command": "surface.patch",
+            "button": true
+          },
+          "surface.ruled",
+          "surface.boundary",
+          "surface.blend",
+          "-",
+          "surface.offset"
+        ]
+      },
+      {
+        "group": "MODIFY",
+        "entries": [
+          {
+            "command": "surface.trim",
+            "button": true
+          },
+          {
+            "command": "surface.untrim",
+            "button": true
+          },
+          {
+            "command": "surface.extend",
+            "button": true
+          },
+          "-",
+          {
+            "command": "surface.stitch",
+            "button": true
+          },
+          {
+            "command": "surface.unstitch",
+            "button": true
+          },
+          "surface.reverse_normal",
+          "-",
+          "surface.match",
+          "surface.fair",
+          "-",
+          {
+            "command": "surface.thicken",
+            "button": true
+          },
+          {
+            "command": "solid.boundary_fill",
+            "repeat": true
+          }
+        ]
+      },
+      {
+        "group": "ASSEMBLE",
+        "entries": [
+          {
+            "command": "solid.new_component",
+            "button": true
+          },
+          {
+            "command": "assemble.joint",
+            "button": true
+          },
+          "assemble.as_built_joint"
+        ]
+      },
+      {
+        "group": "CONSTRUCT",
+        "entries": [
+          {
+            "command": "construct.offset_plane",
+            "button": true
+          },
+          {
+            "command": "construct.plane_angle",
+            "button": true
+          },
+          "construct.tangent_plane",
+          {
+            "command": "construct.midplane",
+            "button": true
+          },
+          "construct.plane_two_edges",
+          "construct.plane_three_points",
+          "construct.plane_tangent_point",
+          "construct.plane_perpendicular_point",
+          "construct.plane_along_path",
+          "construct.plane_edge_point",
+          "construct.plane_normal_point",
+          "construct.plane_offset_point",
+          "-",
+          "construct.axis_cylinder",
+          "construct.axis_perpendicular",
+          "construct.axis_two_planes",
+          "construct.axis_two_points",
+          "construct.axis_edge",
+          "construct.axis_normal_face",
+          "-",
+          "construct.point_vertex",
+          "construct.point_two_edges",
+          "construct.point_three_planes",
+          "construct.point_center",
+          "construct.point_edge_plane",
+          "construct.point_along_path",
+          "-",
+          "construct.coordinate_system",
+          "-",
+          "surface.construction_set",
+          "surface.deactivate_construction_set"
+        ]
+      },
+      {
+        "group": "INSPECT",
+        "entries": [
+          {
+            "command": "inspect.measure",
+            "button": true
+          },
+          {
+            "command": "inspect.section",
+            "button": true
+          }
+        ]
+      },
+      {
+        "group": "INSERT",
+        "entries": [
+          {
+            "command": "insert.component",
+            "button": true
+          },
+          {
+            "command": "insert.mesh",
+            "button": true
+          },
+          {
+            "command": "insert.dxf",
+            "button": true
+          }
+        ]
+      },
+      {
+        "group": "SELECT",
+        "entries": [
+          {
+            "extra": "solid.selection"
+          }
+        ]
+      }
+    ]
+  }
+}

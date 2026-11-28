@@ -6,15 +6,20 @@
 // reports it as a click on it would, so the selection, a command's active
 // input or the sketch takes it as such a click.
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <cstddef>
 #include <map>
 #include <optional>
 #include <utility>
 
+#include <QSettings>
 #include <QTimer>
 #include <QtLogging>
 
 #include <AIS_InteractiveContext.hxx>
+#include <IntCurvesFace_ShapeIntersector.hxx>
+#include <gp_Lin.hxx>
 #include <AIS_InteractiveObject.hxx>
 #include <Prs3d_Drawer.hxx>
 #include <PrsMgr_PresentationManager.hxx>
@@ -116,6 +121,29 @@ std::vector<OcctViewer::PickListEntry> OcctViewer::pickListAt(const QPointF& pos
   }
   m_context->ClearDetected(false);
   ResetPreviousMoveTo(); // the hover picks again as before
+  // PureCAD: Preferences › Sketch › Select Other reaches hidden geometry:
+  // hidden bodies the pointer's ray passes through, at their depth.
+  if (hiddenBodies && QSettings().value(QStringLiteral("sketchPrefs/selectOtherHidden"), false).toBool()) {
+    double x = 0.0, y = 0.0, z = 0.0, dx = 0.0, dy = 0.0, dz = 0.0;
+    m_view->ConvertWithProj(pixel.x(), pixel.y(), x, y, z, dx, dy, dz);
+    const gp_Vec way(dx, dy, dz);
+    if (way.Magnitude() > 1e-12) {
+      const gp_Lin ray(gp_Pnt(x, y, z), gp_Dir(way));
+      for (const auto& [hidden, shape] : hiddenBodies()) {
+        if (shape.IsNull()) continue;
+        IntCurvesFace_ShapeIntersector hits;
+        hits.Load(shape, 1e-6);
+        hits.Perform(ray, -1e9, 1e9);
+        double nearest = std::numeric_limits<double>::infinity();
+        for (int i = 1; hits.IsDone() && i <= hits.NbPnt(); ++i) {
+          nearest = std::min(nearest, hits.WParameter(i));
+        }
+        if (std::isfinite(nearest)) {
+          entries.push_back({hidden, occ::handle<SelectMgr_EntityOwner>(), nearest});
+        }
+      }
+    }
+  }
   std::stable_sort(entries.begin(), entries.end(),
                    [](const PickListEntry& a, const PickListEntry& b) { return a.depth < b.depth; });
   return entries;
@@ -191,6 +219,9 @@ void OcctViewer::hoverPickListRow(int row) {
   manager->ClearImmediateDraw();
   if (row >= 0 && row < static_cast<int>(m_pickListEntries.size())) {
     const PickListEntry& entry = m_pickListEntries[static_cast<std::size_t>(row)];
+    if (entry.owner.IsNull()) {
+      return; // PureCAD: a hidden body has nothing drawn to light up
+    }
     const occ::handle<AIS_InteractiveObject> object =
         occ::handle<AIS_InteractiveObject>::DownCast(entry.owner->Selectable());
     if (!object.IsNull() && m_context->IsDisplayed(object)) {

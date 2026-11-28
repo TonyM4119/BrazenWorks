@@ -70,6 +70,10 @@ struct Snap {
   // (SketchOp::constrain).
   QString axis;
   QPointF screen; // where the cursor was
+  // PureCAD: Preferences › Sketch › Line up with other sketch points (and
+  // guides from points, their crossings): a free point lined up with these
+  // places, drawn as dashed guides from them; no constraint is made.
+  std::vector<V2> guideFrom;
   BodyItem bodyItem; // the body snaps: the vertex, the edge or the section curve
   // On an acquired line's extension, beyond its ends (mitcad#2035):
   // OnCurve onto the endless line of `curve` (a line); Intersection where
@@ -138,6 +142,15 @@ struct SnapSettings {
   // Shift or Alt is held).
   QStringList acquired;
   bool extensions = false;
+  // PureCAD: Preferences › Sketch › Center and midpoint guides: lines' and
+  // arcs' midpoints and circles' quadrants to snap to.
+  bool midpoints = true;
+  // PureCAD: Line up with other sketch points (horizontally or vertically),
+  // Guides from sketch points too (curves' centres and midpoints as well),
+  // Snap to where two guides cross.
+  bool lineUp = false;
+  bool pointGuides = false;
+  bool guideCrossings = false;
 };
 
 // The snapped position for the cursor at `screen`, where `raw` is the

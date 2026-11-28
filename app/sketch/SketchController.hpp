@@ -675,6 +675,8 @@ public:
   // unit ("x 12.00, y -29.00 mm"; where a tool snaps it), while the pointer
   // is over the sketch plane; empty otherwise (mitcad#254).
   const QString& pointerText() const { return m_pointerText; }
+  // PureCAD: the running tool's name; empty with none.
+  QString toolName() const;
   // The point or curve under a view position.
   QString entityAt(const QPointF& screen, unsigned filter = PickAll) const;
   // Highlights for picking tools.

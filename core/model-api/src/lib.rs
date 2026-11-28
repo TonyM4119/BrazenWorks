@@ -836,6 +836,11 @@ named_enum! {
         "set_analysis_visible" => SetAnalysisVisible {
             name: String,
             visible: bool,
+            /// PureCAD: false shows it beside the others shown (Preferences ›
+            /// Graphics › Single surface analysis off); true, the default,
+            /// hides them.
+            #[serde(default)]
+            alone: Option<bool>,
         },
         "rename_analysis" => RenameAnalysis {
             name: String,
@@ -1888,6 +1893,17 @@ impl<K: Kernel> DocumentApi<K> for Document<K> {
                             .and_then(|uid| last.get(&uid));
                         if let Some(feature) = feature {
                             body["last_feature"] = json!(feature);
+                        }
+                    }
+                    // PureCAD: every feature that set it (Features under bodies).
+                    let made = self.body_features();
+                    for body in bodies.as_array_mut().into_iter().flatten() {
+                        let features = body["uid"]
+                            .as_str()
+                            .and_then(|uid| uid.parse::<BodyUid>().ok())
+                            .and_then(|uid| made.get(&uid));
+                        if let Some(features) = features {
+                            body["features"] = json!(features);
                         }
                     }
                 }
@@ -3430,8 +3446,8 @@ impl<K: Kernel> DocumentLocal<K> for Document<K> {
                 self.edit_analysis(&name, def, visible)?;
                 json!({})
             }
-            Command::SetAnalysisVisible { name, visible } => {
-                self.set_analysis_visible(&name, visible)?;
+            Command::SetAnalysisVisible { name, visible, alone } => {
+                self.set_analysis_visible_with(&name, visible, alone.unwrap_or(true))?;
                 json!({})
             }
             Command::RenameAnalysis { name, new_name } => {

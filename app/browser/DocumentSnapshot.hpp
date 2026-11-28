@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <functional>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -187,6 +188,7 @@ struct DocumentSnapshot {
     // The last feature before the marker that made or changed it (the
     // `bodies` query's `last_feature`, mitcad#1704); empty when unknown.
     QString lastFeature;
+    QStringList features; // PureCAD: every feature that set it (Layout › Features under bodies)
     // The face that lies on the print bed (mitcad#731): its name as
     // assigned (empty: none), the faces it finds at the marker, and why it
     // cannot lie on the bed when it cannot.
@@ -399,6 +401,9 @@ struct DocumentSnapshot {
   QVector<const Feature*> acknowledgedWarnings() const;
   // The analysis shown (one at a time), or an empty object.
   QJsonObject shownAnalysis() const;
+  // PureCAD: the first shown analysis that `wanted` takes (several can be
+  // shown with Preferences › Graphics › Single surface analysis off).
+  QJsonObject shownAnalysis(const std::function<bool(const QJsonObject&)>& wanted) const;
   // An analysis by name, or an empty object.
   QJsonObject analysis(const QString& name) const;
   // A joint or as-built joint as the `joints` query has it, a constraint

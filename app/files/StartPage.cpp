@@ -55,6 +55,7 @@
 #include <QtLogging>
 
 #include "../OcctViewer.hpp"
+#include "../framework/BrandLogo.hpp"
 #include "../framework/AppSettings.hpp"
 #include "../framework/Dialogs.hpp"
 #include "../framework/FloatingLayout.hpp"
@@ -1383,6 +1384,26 @@ StartPage::StartPage(OcctViewer* viewer, Host host) : QWidget(viewer), m_viewer(
   auto* sideOuter = new QVBoxLayout(sidebar);
   sideOuter->setContentsMargins(0, 14, 0, 14);
   sideOuter->setSpacing(6);
+  // PureCAD: the logo and the name at the sidebar's top (Preferences ›
+  // Appearance › Logo: the theme's colours or the accent's).
+  {
+    auto* brandRow = new QHBoxLayout;
+    brandRow->setContentsMargins(18, 0, 18, 8);
+    brandRow->setSpacing(10);
+    auto* logo = new QLabel;
+    logo->setObjectName(QStringLiteral("startPageLogo"));
+    logo->setPixmap(brandLogo(36, devicePixelRatioF()));
+    brandRow->addWidget(logo);
+    auto* name = new QLabel(QString::fromUtf8(brand::kDisplayName));
+    name->setObjectName(QStringLiteral("startPageBrandName"));
+    QFont big = name->font();
+    big.setPointSizeF(big.pointSizeF() * 1.35);
+    big.setWeight(QFont::DemiBold);
+    name->setFont(big);
+    brandRow->addWidget(name, 1);
+    sideOuter->addLayout(brandRow);
+    m_logo = logo;
+  }
   auto* sideScroll = new QScrollArea;
   sideScroll->setObjectName(QStringLiteral("startPageSidebarScroll"));
   sideScroll->setFrameShape(QFrame::NoFrame);
@@ -2501,6 +2522,12 @@ void StartPage::dropEvent(QDropEvent* event) {
   qInfo().noquote() << QStringLiteral("Start page dropped: %1").arg(names.join(QStringLiteral(", ")));
   // Later, so that the drag ends first.
   QTimer::singleShot(0, this, [this, paths] { m_host.drop(paths); });
+}
+
+void StartPage::refreshLogo() {
+  if (m_logo != nullptr) {
+    m_logo->setPixmap(brandLogo(36, devicePixelRatioF()));
+  }
 }
 
 } // namespace mitcad

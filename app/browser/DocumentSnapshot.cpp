@@ -383,6 +383,9 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
     body.mesh = b.value(QStringLiteral("mesh")).toBool();
     body.folder = b.value(QStringLiteral("folder")).toString(); // mitcad#1802
     body.lastFeature = b.value(QStringLiteral("last_feature")).toString(); // mitcad#1704
+    for (const QJsonValue& made : b.value(QStringLiteral("features")).toArray()) { // PureCAD
+      body.features << made.toString();
+    }
     // The print bed face (mitcad#731).
     const QJsonObject bed = b.value(QStringLiteral("print_bed_face")).toObject();
     body.printBedFace = bed.value(QStringLiteral("face")).toString();
@@ -609,6 +612,16 @@ QJsonObject DocumentSnapshot::shownAnalysis() const {
   for (const QJsonValue& value : analyses) {
     if (value.toObject().value(QStringLiteral("visible")).toBool()) {
       return value.toObject();
+    }
+  }
+  return QJsonObject();
+}
+
+QJsonObject DocumentSnapshot::shownAnalysis(const std::function<bool(const QJsonObject&)>& wanted) const {
+  for (const QJsonValue& value : analyses) {
+    const QJsonObject analysis = value.toObject();
+    if (analysis.value(QStringLiteral("visible")).toBool() && wanted(analysis)) {
+      return analysis;
     }
   }
   return QJsonObject();

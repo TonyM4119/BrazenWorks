@@ -72,7 +72,8 @@ struct Candidate {
 QString Snap::describe() const {
   switch (kind) {
   case Kind::None:
-    return QStringLiteral("free");
+    return guideFrom.empty() ? QStringLiteral("free")
+                             : QStringLiteral("lined up with %1 guide(s)").arg(guideFrom.size());
   case Kind::Grid:
     return QStringLiteral("grid");
   case Kind::Point:
@@ -170,7 +171,7 @@ Snap snap(const SnapSettings& settings, const V2& raw, const QPointF& screen) {
     if (d <= kNearPixels) {
       nearby.push_back(&c);
     }
-    if (c.isLine() || c.isArc()) {
+    if (settings.midpoints && (c.isLine() || c.isArc())) {
       const V2 middle = c.curve.middle();
       const double dm = screenDistance(toScreen(middle), screen);
       if (dm <= kSpecialPixels) {
@@ -181,7 +182,7 @@ Snap snap(const SnapSettings& settings, const V2& raw, const QPointF& screen) {
         best.offer(1, dm, s);
       }
     }
-    if (c.isCircular() || c.isEllipse()) {
+    if (settings.midpoints && (c.isCircular() || c.isEllipse())) {
       for (int q = 0; q < 4; ++q) {
         const double t = q * kPi / 2.0;
         if (!c.curve.contains(t) && !c.curve.contains(t + kTwoPi)) {
@@ -446,6 +447,53 @@ Snap snap(const SnapSettings& settings, const V2& raw, const QPointF& screen) {
   }
 
   Snap result = best.snap;
+  // PureCAD: lined up with the sketch's points (and, with Guides from
+  // sketch points, curves' centres and midpoints): x or y taken from the
+  // nearest within the guides' reach, both where two guides cross.
+  if (best.rank == std::numeric_limits<int>::max() && (settings.lineUp || settings.pointGuides)) {
+    std::vector<V2> sources;
+    for (const PointData& p : model.points) {
+      if (!settings.skipPoints.contains(p.id) && p.axis.isEmpty()) sources.push_back(p.at);
+    }
+    if (settings.pointGuides) {
+      for (const CurveData& c : model.curves) {
+        if (settings.skipCurves.contains(c.id) || !c.axis.isEmpty()) continue;
+        if (c.isLine() || c.isArc()) sources.push_back(c.curve.middle());
+      }
+    }
+    constexpr double kGuidePixels = 6.0;
+    const V2* alongX = nullptr; // shares x (a vertical guide)
+    const V2* alongY = nullptr; // shares y (a horizontal guide)
+    double bestX = kGuidePixels;
+    double bestY = kGuidePixels;
+    for (const V2& source : sources) {
+      const QPointF at = toScreen(source);
+      const QPointF lined = toScreen(V2{source.x, raw.y});
+      const QPointF across = toScreen(V2{raw.x, source.y});
+      const double dx = screenDistance(lined, screen);
+      const double dy = screenDistance(across, screen);
+      if (dx < bestX && screenDistance(at, screen) > kPointPixels) {
+        bestX = dx;
+        alongX = &source;
+      }
+      if (dy < bestY && screenDistance(at, screen) > kPointPixels) {
+        bestY = dy;
+        alongY = &source;
+      }
+    }
+    if (alongX != nullptr && alongY != nullptr && !settings.guideCrossings) {
+      // Without crossings: the nearer guide only.
+      (bestX <= bestY ? alongY : alongX) = nullptr;
+    }
+    if (alongX != nullptr || alongY != nullptr) {
+      Snap lined;
+      lined.at = {alongX != nullptr ? alongX->x : raw.x, alongY != nullptr ? alongY->y : raw.y};
+      if (alongX != nullptr) lined.guideFrom.push_back(*alongX);
+      if (alongY != nullptr) lined.guideFrom.push_back(*alongY);
+      lined.screen = screen;
+      return lined;
+    }
+  }
   if (best.rank == std::numeric_limits<int>::max()) {
     result = Snap();
     result.at = raw;

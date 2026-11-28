@@ -11,6 +11,7 @@
 #include <memory>
 #include <thread>
 
+#include <QSettings>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -80,6 +81,12 @@ void MainWindow::waitForJob(const QString& label, ModelJob& job, const QElapsedT
   const QMetaObject::Connection done = connect(m_worker, &ModelWorker::jobDone, &loop, &QEventLoop::quit);
   QString shown;
   qint64 shownAt = -kLogEveryMs;
+  // PureCAD: Preferences › Layout › Wait for files to open: an opening
+  // file holds the window with its progress at once, not after a moment.
+  const qint64 dialogAfterMs = job.stage().startsWith(tr("Opening")) &&
+                                        QSettings().value(QStringLiteral("layout/waitForFiles"), false).toBool()
+                                    ? 0
+                                    : kDialogAfterMs;
   const auto tick = [&] {
     const JobProgress progress = job.control().progress();
     const qint64 elapsed = clock.elapsed();
@@ -93,7 +100,7 @@ void MainWindow::waitForJob(const QString& label, ModelJob& job, const QElapsedT
     }
     if (dialog) {
       dialog->showProgress(job.stage(), progress, elapsed);
-    } else if (elapsed >= kDialogAfterMs) {
+    } else if (elapsed >= dialogAfterMs) {
       loop.quit();
     }
   };
@@ -102,7 +109,7 @@ void MainWindow::waitForJob(const QString& label, ModelJob& job, const QElapsedT
   connect(&ticker, &QTimer::timeout, &loop, tick);
   ticker.start();
   while (!m_worker->waitFor(milliseconds(0))) {
-    if (!dialog && clock.elapsed() >= kDialogAfterMs) {
+    if (!dialog && clock.elapsed() >= dialogAfterMs) {
       // Modal to what has the input now: the window, or a dialog of its
       // own (Change Parameters), whose input it then blocks.
       QWidget* blocked = QApplication::activeModalWidget();
@@ -114,6 +121,13 @@ void MainWindow::waitForJob(const QString& label, ModelJob& job, const QElapsedT
       });
       dialog->showProgress(job.stage(), job.control().progress(), clock.elapsed());
       showDialog(dialog.get());
+      // PureCAD: Preferences › Layout › Operations in the view: the progress
+      // over the middle of the 3D view rather than the window's.
+      if (m_viewer != nullptr && m_viewer->isVisible() && blocked == nullptr &&
+          QSettings().value(QStringLiteral("layout/operationsInView"), true).toBool()) {
+        const QPoint middle = m_viewer->mapToGlobal(m_viewer->rect().center());
+        dialog->move(middle - QPoint(dialog->width() / 2, dialog->height() / 2));
+      }
       // The dialog takes clicks; the cursor says so.
       cursor.release();
       qDebug().noquote() << QStringLiteral("Progress dialog shown: %1").arg(label);
@@ -121,7 +135,7 @@ void MainWindow::waitForJob(const QString& label, ModelJob& job, const QElapsedT
 #ifdef MITCAD_MACOS_NATIVE_UI
     if (m_nativeUi) {
       waitNativeUntil([&] {
-        return m_worker->waitFor(milliseconds(0)) || (!dialog && clock.elapsed() >= kDialogAfterMs);
+        return m_worker->waitFor(milliseconds(0)) || (!dialog && clock.elapsed() >= dialogAfterMs);
       });
     } else
 #endif

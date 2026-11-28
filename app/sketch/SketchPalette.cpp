@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "SketchPalette.hpp"
 
+#include <QSettings>
 #include <QAction>
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -33,6 +34,7 @@
 
 #include "../framework/CommandLayout.hpp"
 #include "../framework/ChromeStyle.hpp"
+#include "../framework/ToolbarPins.hpp"
 #include "../framework/Command.hpp"
 #include "../framework/GlassCard.hpp"
 #include "../framework/NoticeLevel.hpp"
@@ -407,7 +409,15 @@ SketchPalette::SketchPalette(SketchController& controller, CommandRegistry& regi
   constraintBox.box->setObjectName(QStringLiteral("paletteConstraintSection"));
   QGridLayout* grid = buttonGrid(constraintBox.host);
   int index = 0;
+  // PureCAD: Preferences › Layout › Show pinned constraints in the
+  // constraint grid: off, a constraint pinned to the Sketch toolbar is left
+  // out of the grid.
+  const bool pinnedIn = QSettings().value(QStringLiteral("layout/pinnedConstraintsInGrid"), true).toBool();
+  const ToolbarPins pins = pinnedIn ? ToolbarPins() : ToolbarPins::load({});
   for (const QString& id : constraints) {
+    if (!pinnedIn && pins.isPinned(QStringLiteral("SKETCH"), id)) {
+      continue;
+    }
     QToolButton* button = commandButton(id, QStringLiteral("palette_") + id);
     if (button == nullptr) {
       continue;

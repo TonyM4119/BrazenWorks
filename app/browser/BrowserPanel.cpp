@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include <QSettings>
 #include <QApplication>
 #include <QCursor>
 #include <QFont>
@@ -2675,6 +2676,7 @@ void BrowserPanel::addComponentRows(QTreeWidgetItem* parent, const DocumentSnaps
   const bool bodiesOn = snapshot.folderShown(component, DocumentSnapshot::Folder::Bodies);
   // A body's row, in the Bodies folder, a folder of it or a construction
   // set.
+  const bool featuresUnderBodies = QSettings().value(QStringLiteral("layout/featuresUnderBodies"), false).toBool();
   const auto addBodyRow = [&](QTreeWidgetItem* into, const QString& uid) {
     const DocumentSnapshot::Body body = snapshot.bodies.value(uid);
     BrowserNode node;
@@ -2703,6 +2705,25 @@ void BrowserPanel::addComponentRows(QTreeWidgetItem* parent, const DocumentSnaps
     }
     QTreeWidgetItem* row = addRow(into, node, QStringLiteral("body"), tip);
     gray(row, drawn);
+    // PureCAD: Preferences › Layout › Features under bodies: the features
+    // that made and changed it, in timeline order, under its row.
+    if (featuresUnderBodies) {
+      for (const QString& stepUid : body.features) {
+        const DocumentSnapshot::Feature* step = snapshot.feature(stepUid);
+        if (step == nullptr) continue;
+        BrowserNode child;
+        child.type = BrowserNode::Type::Feature;
+        child.uid = step->uid;
+        child.occurrence = occurrence;
+        child.component = component;
+        child.featureType = step->type;
+        child.name = step->name;
+        const bool off = step->suppressed || step->index >= snapshot.marker;
+        QTreeWidgetItem* stepRow =
+            addRow(row, child, featureIcon(step->type), tr("%1 made or changed %2").arg(step->name, node.name));
+        markFeatureRow(stepRow, *step, {}, off, drawn);
+      }
+    }
     // Bindings (mitcad#809).
     if (body.bound()) {
       QStringList lines;
@@ -2867,12 +2888,32 @@ void BrowserPanel::addComponentRows(QTreeWidgetItem* parent, const DocumentSnaps
       }
       bodyFolder.visible = inShown;
       bodyFolder.isolatedOut = !inIsolated;
-      QTreeWidgetItem* row = addRow(bodies, bodyFolder, QStringLiteral("folder"));
+      // PureCAD: Preferences › Layout › Folder icon from its features: the
+      // icon of the feature that made the folder's first body.
+      QString folderIcon = QStringLiteral("folder");
+      if (QSettings().value(QStringLiteral("layout/folderIconFromFeatures"), false).toBool()) {
+        if (const DocumentSnapshot::Feature* maker = snapshot.feature(uid.section(QLatin1Char('.'), 0, 0))) {
+          const QString icon = featureIcon(maker->type);
+          if (!icon.isEmpty()) folderIcon = icon;
+        }
+      }
+      QTreeWidgetItem* row = addRow(bodies, bodyFolder, folderIcon);
       gray(row, shown && folderOn && inShown && inIsolated);
       bodyFolders.insert(body.folder, row);
     }
     for (const QString& uid : std::as_const(looseBodies)) {
       addBodyRow(bodyFolders.value(snapshot.bodies.value(uid).folder, bodies), uid);
+    }
+    // PureCAD: Preferences › Layout › Bodies folders: Always (as before),
+    // only for Several bodies, or Never: the folder's rows then stand in
+    // its place under the component.
+    const int folders = QSettings().value(QStringLiteral("layout/bodiesFolders"), 0).toInt();
+    if (looseBodies.size() == bodyIds.size() && (folders == 2 || (folders == 1 && looseBodies.size() <= 1))) {
+      QTreeWidgetItem* holder = parent != nullptr ? parent : bodies->treeWidget()->invisibleRootItem();
+      const int at = holder->indexOfChild(bodies);
+      const QList<QTreeWidgetItem*> rows = bodies->takeChildren();
+      holder->insertChildren(at, rows);
+      bodies->setHidden(true); // kept (the rows' maps know it), empty and hidden
     }
   }
   if (!envelope.isEmpty()) {
@@ -3664,6 +3705,20 @@ void BrowserPanel::rebuild(const DocumentSnapshot& snapshot, bool originShown) {
   }
 
   addComponentRows(rootItem, snapshot, rootNode.uid, QString(), true, uses);
+  // PureCAD: Preferences › Layout › Origin and bodies on top: the Bodies
+  // folder right under Origin, above the sets, Center of Mass and sketches.
+  if (QSettings().value(QStringLiteral("layout/originAndBodiesOnTop"), false).toBool()) {
+    for (int i = 0; i < rootItem->childCount(); ++i) {
+      if (nodeOf(rootItem->child(i)).type == BrowserNode::Type::Bodies) {
+        const int to = rootItem->indexOfChild(origin) + 1;
+        if (i > to) {
+          QTreeWidgetItem* row = rootItem->takeChild(i);
+          rootItem->insertChild(to, row);
+        }
+        break;
+      }
+    }
+  }
 
   // The occurrences, each with its component's rows; those in folders
   // (mitcad#2103) under their folders' rows, which come first.

@@ -28,6 +28,7 @@
 #include <QPair>
 #include <QPushButton>
 #include <QSet>
+#include <QSettings>
 #include <QToolButton>
 #include <QWidget>
 #include <QtLogging>
@@ -979,8 +980,13 @@ void BrowserController::toggleVisibility(const BrowserNode& node) {
   case BrowserNode::Type::Analysis:
     // Showing it hides the others: one section at a time (mitcad#41). In
     // every mode as the bodies' light bulbs (mitcad#1263).
-    commands.append(cmd("set_analysis_visible", {{QStringLiteral("name"), node.uid},
-                                                 {QStringLiteral("visible"), show}}));
+    // PureCAD: Preferences › Graphics › Single surface analysis off: shown
+    // beside the others.
+    commands.append(cmd("set_analysis_visible",
+                        {{QStringLiteral("name"), node.uid},
+                         {QStringLiteral("visible"), show},
+                         {QStringLiteral("alone"),
+                          QSettings().value(QStringLiteral("graphics/singleSurfaceAnalysis"), true).toBool()}}));
     break;
   case BrowserNode::Type::ImageReference: // mitcad#782, in every mode since mitcad#1263
     commands.append(cmd("set_image_reference_visible", {{QStringLiteral("name"), node.uid},
@@ -1502,8 +1508,18 @@ void BrowserController::browserDoubleClicked(const BrowserNode& node) {
   case BrowserNode::Type::SheetRules:
     m_host.editFeature(node.uid);
     break;
-  case BrowserNode::Type::Body:
   case BrowserNode::Type::Component:
+    // PureCAD: Preferences › Design › Double-click a component to activate
+    // it (off by default: a double-click renames, as before).
+    if (QSettings().value(QStringLiteral("design/doubleClickActivates"), false).toBool()) {
+      activate(node);
+      break;
+    }
+    if (canChange()) {
+      m_browser->startRename(node);
+    }
+    break;
+  case BrowserNode::Type::Body:
     if (canChange()) {
       m_browser->startRename(node);
     }
@@ -1611,7 +1627,17 @@ bool rowSelected(const QVector<BrowserNode>& selected, const BrowserNode& node) 
 
 } // namespace
 
+// PureCAD: Preferences › Layout › Feature menus act on the whole selection
+// (on, as before): off, a row's menu acts on that row alone.
+static bool menusTakeSelection() {
+  return QSettings().value(QStringLiteral("layout/featureMenusWholeSelection"), true).toBool();
+}
+
 void BrowserController::deleteNode(const BrowserNode& node) {
+  if (!menusTakeSelection()) {
+    deleteNodes({node});
+    return;
+  }
   const QVector<BrowserNode> selected = m_browser->selectedNodes();
   // Not the selection sets' links selected with an item's own row
   // (mitcad#2219).
@@ -1619,6 +1645,9 @@ void BrowserController::deleteNode(const BrowserNode& node) {
 }
 
 QStringList BrowserController::featuresToSuppress(const QString& uid, const BrowserNode& row) const {
+  if (!menusTakeSelection()) {
+    return {uid};
+  }
   QStringList features;
   if (row.isValid()) {
     const QVector<BrowserNode> selected = m_browser->selectedNodes();
@@ -2899,12 +2928,16 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
       menu.add(QStringLiteral("copy"), tr("Copy"), [this, node] {
         m_clipboard = node.occurrence;
         m_clipboardName = node.name;
+        m_host.copiedOccurrence(node.occurrence, node.name); // PureCAD: for another design's Paste
         qDebug().noquote() << QStringLiteral("Copied %1").arg(node.name);
       });
     }
     if (!m_clipboard.isEmpty()) {
       menu.add(QStringLiteral("paste"), tr("Paste"), [this] { paste(false); });
       menu.add(QStringLiteral("paste"), tr("Paste New"), [this] { paste(true); });
+    } else if (const QString other = m_host.otherDesignCopy(); !other.isEmpty()) {
+      // PureCAD: a component copied in another design.
+      menu.add(QStringLiteral("paste"), tr("Paste %1").arg(other), [this] { m_host.pasteFromOtherDesign(); });
     }
     // Another parent for the occurrence, with what is in it (mitcad#219),
     // named as the body's structure move so that it is not taken for

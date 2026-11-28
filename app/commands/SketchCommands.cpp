@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include <QSettings>
+#include <QHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QFontDatabase>
@@ -164,6 +166,25 @@ void addMirror(CommandRegistry& registry, SketchController& c) {
                      SelectKind::SketchCurve | SelectKind::SketchPoint, 1, 0)
           .withAccepts(ofSketch(c)),
       mirrorLine,
+  };
+  // PureCAD: Preferences › Sketch › Use the preselected construction line
+  // for Mirror: a construction line among the picks made before is the
+  // Mirror Line; the rest are the Objects.
+  def.preselected = [&c](const Selection& picked, CommandState& state, const CommandContext&) {
+    if (!QSettings().value(QStringLiteral("sketchPrefs/mirrorUsesPreselectedLine"), false).toBool() ||
+        !state.items(QStringLiteral("axis")).isEmpty()) {
+      return;
+    }
+    for (const SelectionItem& item : picked) {
+      const sketch::CurveData* curve = item.kind == SelectKind::SketchCurve ? c.model().curve(item.name) : nullptr;
+      if (curve != nullptr && curve->isLine() && curve->construction) {
+        Selection objects = state.items(QStringLiteral("entities"));
+        objects.removeAll(item);
+        state.setItems(QStringLiteral("entities"), objects);
+        state.setItems(QStringLiteral("axis"), {item});
+        return;
+      }
+    }
   };
   def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
     const QString axis = s.items(QStringLiteral("axis")).first().name;
@@ -505,6 +526,14 @@ void addProject(CommandRegistry& registry, SketchController& c) {
           .withAccepts([&c](const SelectionItem& item) { return projectionSourceAccepted(item, c.uid()); }),
       checkInput(QStringLiteral("linked"), QObject::tr("Projection Link"), true)
           .withTooltip(QObject::tr("The projection follows its source when the design changes")),
+      checkInput(QStringLiteral("construction"), QObject::tr("Construction"), false)
+          .withTooltip(QObject::tr("The projected curves come in as construction geometry")),
+  };
+  // PureCAD: the Construction box starts as Preferences › Sketch › Project
+  // references as construction geometry says.
+  def.init = [](CommandState& state, const CommandContext&) {
+    state.setChecked(QStringLiteral("construction"),
+                     QSettings().value(QStringLiteral("sketchPrefs/projectAsConstruction"), false).toBool());
   };
   def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
     QJsonArray commands;
@@ -522,6 +551,10 @@ void addProject(CommandRegistry& registry, SketchController& c) {
         cmd.insert(QStringLiteral("body"), item.owner);
       }
       cmd.insert(QStringLiteral("linked"), s.checked(QStringLiteral("linked")));
+      // PureCAD: Preferences › Sketch › Project references as construction.
+      if (s.checked(QStringLiteral("construction"))) {
+        cmd.insert(QStringLiteral("construction"), true);
+      }
       // Where it was picked: another component's geometry comes through
       // a link (mitcad#100).
       cmd.insert(QStringLiteral("occurrence"), item.occurrence);
@@ -1148,6 +1181,50 @@ QJsonValue snapPickInput(const SelectionItem& item) {
 // objects is where the preview has not moved it yet. Translate shows a
 // handle at the objects' middle that drags X and Y Distance, and Rotate
 // turns about that middle when no Pivot Point is picked.
+
+// PureCAD: Preferences › Sketch › Older sketch move handles (off): Move/Copy
+// shows an arrow along the sketch's x and one along its y at the middle of
+// its objects, dragged for X and Y Distance; on, none, as before.
+std::function<std::optional<Manipulator>(const CommandState&, const CommandContext&)> moveHandle(SketchController& c,
+                                                                                               bool alongX) {
+  return [&c, alongX](const CommandState& state, const CommandContext&) -> std::optional<Manipulator> {
+    if (QSettings().value(QStringLiteral("sketchPrefs/olderMoveHandles"), false).toBool() ||
+        state.choice(QStringLiteral("type")) != QStringLiteral("translate")) {
+      return std::nullopt;
+    }
+    double low[2] = {1e300, 1e300};
+    double high[2] = {-1e300, -1e300};
+    const auto take = [&](const sketch::V2& p) {
+      low[0] = std::min(low[0], p.x);
+      low[1] = std::min(low[1], p.y);
+      high[0] = std::max(high[0], p.x);
+      high[1] = std::max(high[1], p.y);
+    };
+    const sketch::SketchModel& model = c.model();
+    for (const SelectionItem& item : state.items(QStringLiteral("entities"))) {
+      if (const sketch::CurveData* curve = model.curve(item.name)) {
+        for (const QString& id : curve->points) {
+          for (const sketch::PointData& p : model.points) {
+            if (p.id == id) take(p.at);
+          }
+        }
+      }
+      for (const sketch::PointData& p : model.points) {
+        if (p.id == item.name) take(p.at);
+      }
+    }
+    if (low[0] > high[0]) return std::nullopt;
+    const sketch::V2 middle{(low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0};
+    // The handle stands where the objects are now: the moved value is added.
+    const gp_Pnt at = model.place(middle);
+    const gp_Dir way = alongX ? model.frame.x_axis : model.frame.y_axis;
+    Manipulator m = cmd::arrow(at, way);
+    m.valueBox = true;
+    m.boxAtZero = false;
+    return m;
+  };
+}
+
 void addMove(CommandRegistry& registry, SketchController& c) {
   CommandDef def = sketchCommand("sketch.move", QObject::tr("Move/Copy"), "move",
                                  CommandDef::Kind::Feature);
@@ -1185,9 +1262,11 @@ void addMove(CommandRegistry& registry, SketchController& c) {
           .withAccepts([&c](const SelectionItem& item) { return item.owner == c.uid(); }),
       choiceInput(QStringLiteral("type"), QObject::tr("Move Type"), types, QStringLiteral("translate")),
       valueInput(QStringLiteral("dx"), QObject::tr("X Distance"), ValueKind::Length, QStringLiteral("0 mm"))
-          .withVisible(typeIs("translate")),
+          .withVisible(typeIs("translate"))
+          .withManipulator(moveHandle(c, true)),
       valueInput(QStringLiteral("dy"), QObject::tr("Y Distance"), ValueKind::Length, QStringLiteral("0 mm"))
-          .withVisible(typeIs("translate")),
+          .withVisible(typeIs("translate"))
+          .withManipulator(moveHandle(c, false)),
       snapPick(QStringLiteral("from"), QObject::tr("Origin Point"),
                QObject::tr("Where the objects move from: a point, an end, a middle or a center the pointer snaps to"))
           .withVisible(typeIs("point_to_point")),
@@ -2377,6 +2456,42 @@ void registerSketchCommands(CommandRegistry& registry, SketchController& c) {
                                    const QList<QKeySequence>& alternates = {}) {
     CommandDef def = sketchCommand(spec.id, spec.name, spec.icon, kind);
     def.run = spec.run;
+    if (kind == CommandDef::Kind::Tool) {
+      // PureCAD: Preferences › Sketch › a running tool's shortcut or button
+      // again: Shortcut again switches mode (the next of its family),
+      // Pressing an active tool's shortcut again closes it, Clicking the
+      // running tool's button ends it.
+      static const QHash<QString, QString> nextMode{
+          {"sketch.rectangle", "sketch.rectangle_3pt"}, {"sketch.rectangle_3pt", "sketch.rectangle_center"},
+          {"sketch.rectangle_center", "sketch.rectangle"}, {"sketch.circle", "sketch.circle_2pt"},
+          {"sketch.circle_2pt", "sketch.circle_3pt"}, {"sketch.circle_3pt", "sketch.circle_2tangent"},
+          {"sketch.circle_2tangent", "sketch.circle_3tangent"}, {"sketch.circle_3tangent", "sketch.circle"},
+          {"sketch.arc", "sketch.arc_center"}, {"sketch.arc_center", "sketch.arc_tangent"},
+          {"sketch.arc_tangent", "sketch.arc"}, {"sketch.polygon", "sketch.polygon_inscribed"},
+          {"sketch.polygon_inscribed", "sketch.polygon_edge"}, {"sketch.polygon_edge", "sketch.polygon"},
+          {"sketch.slot", "sketch.slot_overall"}, {"sketch.slot_overall", "sketch.slot_center"},
+          {"sketch.slot_center", "sketch.slot_arc"}, {"sketch.slot_arc", "sketch.slot_arc_center"},
+          {"sketch.slot_arc_center", "sketch.slot"}};
+      const QString id = QString::fromLatin1(spec.id);
+      def.run = [&registry, &c, run = spec.run, name = spec.name, id] {
+        if (c.toolName() == name) {
+          const QSettings store;
+          const QString next = nextMode.value(id);
+          if (!next.isEmpty() && store.value(QStringLiteral("sketchPrefs/shortcutAgainSwitchesMode"), false).toBool()) {
+            if (const CommandDef* other = registry.find(next); other != nullptr && other->run) {
+              other->run();
+              return;
+            }
+          }
+          if (store.value(QStringLiteral("sketchPrefs/shortcutAgainCloses"), false).toBool() ||
+              store.value(QStringLiteral("sketchPrefs/buttonEndsRunningTool"), false).toBool()) {
+            c.stopTool();
+            return;
+          }
+        }
+        run();
+      };
+    }
     def.shortcut = spec.shortcut;
     def.alternates = alternates;
     def.tooltip = spec.tooltip;
@@ -2521,6 +2636,24 @@ void registerSketchCommands(CommandRegistry& registry, SketchController& c) {
   // QR codes (mitcad#473).
   addQrCode(registry, c);
   addEditCode(registry, c);
+  // PureCAD: Preferences › Sketch › Extended construction line tools (on by
+  // default): Construction Line and Construction Ray; Classic construction
+  // line tools leaves them out, Construction alone as before.
+  for (const bool ray : {false, true}) {
+    CommandDef line = sketchCommand(ray ? "sketch.construction_ray" : "sketch.construction_line",
+                                    ray ? QObject::tr("Construction Ray") : QObject::tr("Construction Line"),
+                                    "construction", CommandDef::Kind::Tool);
+    line.tooltip = ray ? QObject::tr("A construction line from a point through another, reaching far past it")
+                       : QObject::tr("A construction line through two points, reaching far past both");
+    line.run = [&c, ray] { c.startTool(sketch::constructionLineTool(c, ray)); };
+    line.enabled = [] {
+      const QSettings store;
+      return store.value(QStringLiteral("sketchPrefs/extendedConstructionLines"), true).toBool() &&
+             !store.value(QStringLiteral("sketchPrefs/classicConstructionLines"), false).toBool();
+    };
+    c.setToolIcon(line.name, line.icon);
+    registry.add(line);
+  }
   add({"sketch.construction", QObject::tr("Construction"), "construction",
        [&c] { c.toggleConstruction(); }, QKeySequence(Qt::Key_X),
        QObject::tr("Turns the selected curves into construction geometry and back; with nothing selected, "

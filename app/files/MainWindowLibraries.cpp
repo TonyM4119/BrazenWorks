@@ -19,6 +19,8 @@
 #include "../commands/MountCommands.hpp"
 #include "../framework/CommandRegistry.hpp"
 #include "../framework/Dialogs.hpp"
+#include "../framework/FloatingLayout.hpp"
+#include "../framework/GlassCard.hpp"
 #include "../framework/AppSettings.hpp"
 #include "../library/MountFrames.hpp"
 #include "../library/UsedParts.hpp"
@@ -191,7 +193,15 @@ void MainWindow::browseComponents(bool community) {
   if (execDialog(&browser) != QDialog::Accepted || !browser.choice()) {
     return;
   }
-  const LibraryChoice choice = *browser.choice();
+  insertLibraryChoice(*browser.choice(), before);
+}
+
+// The chosen library part placed (Place Part with mount frames) or put in
+// at the origin: Insert from Library's and the Parts Library panel's.
+void MainWindow::insertLibraryChoice(const LibraryChoice& choice, const Selection& before) {
+  if (!canChangeModel()) {
+    return;
+  }
   QJsonObject library{{QStringLiteral("id"), choice.library},
                       {QStringLiteral("url"), choice.url},
                       {QStringLiteral("rev"), choice.rev},
@@ -308,6 +318,34 @@ void MainWindow::publishToLibrary() {
       [this] { return m_viewer->grabFramebuffer(); }, author.complete() ? author.author() : QString(), this);
   prepareModal(&dialog);
   execDialog(&dialog);
+}
+
+
+// PureCAD: Preferences › Layout › Show parts library: the installed
+// libraries' parts in a card beside the view (the Insert from Library
+// browser, kept open); its Insert puts the chosen part in.
+void MainWindow::updatePartsLibrary(bool shown) {
+  if (m_floating == nullptr) return;
+  if (!shown) {
+    if (m_partsLibraryCard != nullptr) m_partsLibraryCard->hide();
+    return;
+  }
+  if (m_partsLibraryCard == nullptr) {
+    m_partsLibraryCard = new GlassCard;
+    m_partsLibraryCard->setObjectName(QStringLiteral("partsLibraryCard"));
+    m_partsLibraryCard->setTitle(tr("Parts Library"));
+    auto* browser = new LibraryBrowser(LibraryBrowser::View::Installed, m_partsLibraryCard);
+    browser->setWindowFlags(Qt::Widget);
+    browser->setUsedParts(usedLibraryParts(model()));
+    connect(browser, &QDialog::accepted, this, [this, browser] {
+      if (browser->choice()) insertLibraryChoice(*browser->choice(), m_selection);
+      browser->show(); // stays open in its card
+    });
+    connect(browser, &QDialog::rejected, browser, &QWidget::show);
+    m_partsLibraryCard->setContent(browser, QMargins(6, 6, 6, 6));
+    m_floating->addCard(m_partsLibraryCard, FloatingLayout::Anchor::Right, {360, nullptr, 1.0, true});
+  }
+  m_partsLibraryCard->show();
 }
 
 } // namespace mitcad

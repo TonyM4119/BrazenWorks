@@ -3,11 +3,15 @@
 // click places a point of the shape, the shape follows the cursor until
 // the last one, typed values fix its sizes and become dimensions, and the
 // points that snapped onto geometry are constrained there.
+#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <optional>
 #include <vector>
 
+#include <QElapsedTimer>
+#include <QSettings>
+#include <QGuiApplication>
 #include <QObject>
 #include <QtLogging>
 
@@ -57,6 +61,38 @@ std::optional<V2> leavingDirection(const SketchModel& model, const QString& poin
 }
 
 namespace {
+
+// PureCAD: Preferences › Sketch › Dimension new shapes fully: the sizes of
+// what a tool draws dimensioned as drawn when none was typed.
+bool dimensionNewShapes() {
+  return QSettings().value(QStringLiteral("sketchPrefs/dimensionNewShapes"), false).toBool();
+}
+QString drawnSize(double millimetres) { return QString::number(millimetres, 'g', 10) + QStringLiteral(" mm"); }
+
+// PureCAD: Preferences › Sketch › Place from the sketch origin: a new
+// shape's first point dimensioned across and up from the sketch's origin.
+void placeFromOrigin(SketchOp& op, const QString& point) {
+  if (point.isEmpty() || !QSettings().value(QStringLiteral("sketchPrefs/placeFromOrigin"), false).toBool()) {
+    return;
+  }
+  QString origin;
+  V2 at{};
+  for (const PointData& p : op.model().points) {
+    if (p.fixed && norm(p.at) < 1e-9) origin = p.id;
+    if (p.id == point) at = p.at;
+  }
+  if (origin.isEmpty() || origin == point) return;
+  if (std::abs(at.x) > 1e-9) {
+    op.addDimension({{QStringLiteral("type"), QStringLiteral("horizontal_distance")},
+                     {QStringLiteral("a"), origin}, {QStringLiteral("b"), point}},
+                    drawnSize(std::abs(at.x)));
+  }
+  if (std::abs(at.y) > 1e-9) {
+    op.addDimension({{QStringLiteral("type"), QStringLiteral("vertical_distance")},
+                     {QStringLiteral("a"), origin}, {QStringLiteral("b"), point}},
+                    drawnSize(std::abs(at.y)));
+  }
+}
 
 using Style = ToolPreview::Style;
 
@@ -267,6 +303,23 @@ public:
     if (m_arcPress && m_state == State::Chain && screenDistance(snap.screen, m_arcPressAt) > 4.0) {
       startArc();
     }
+    // PureCAD: Preferences › Sketch › Rest at the end for a tangent arc: the
+    // pointer resting on the chain's end (0.4 s) and moving off it draws a
+    // tangent arc from there; a click places it.
+    if (m_state == State::Chain && !m_arcPress && !m_startPoint.isEmpty() &&
+        QSettings().value(QStringLiteral("sketchPrefs/restForTangentArc"), false).toBool()) {
+      const bool onEnd = screenDistance(snap.screen, m_c.toScreen(m_start)) <= 8.0;
+      if (onEnd && !m_restAt.isValid()) {
+        m_restAt.start();
+      } else if (!onEnd && m_restAt.isValid()) {
+        const bool rested = m_restAt.elapsed() >= 400;
+        m_restAt.invalidate();
+        if (rested) {
+          m_restArc = true;
+          startArc();
+        }
+      }
+    }
     if (m_state == State::Arc) {
       chooseArc();
       updateArc();
@@ -300,7 +353,21 @@ public:
         m_arcPress = true;
         m_arcFromFirst = true;
         m_arcPressAt = snap.screen;
+      } else if (QSettings().value(QStringLiteral("sketchPrefs/dragDrawsLine"), false).toBool()) {
+        // PureCAD: Preferences › Sketch › Drag draws a line: press, drag and
+        // release makes one line.
+        m_dragLinePress = true;
+        m_dragLineAt = snap.screen;
       }
+      return;
+    }
+    if (m_state == State::Arc && m_restArc) {
+      // PureCAD: the rested tangent arc placed by a click.
+      m_restArc = false;
+      m_snap = snap;
+      updateArc();
+      m_state = State::Chain;
+      commitArc(snap);
       return;
     }
     if (m_state != State::Chain) {
@@ -316,6 +383,12 @@ public:
   }
 
   void release(const Snap& snap) override {
+    if (std::exchange(m_dragLinePress, false) && m_state == State::Chain &&
+        screenDistance(snap.screen, m_dragLineAt) > 6.0) {
+      m_snap = snap; // PureCAD: Drag draws a line
+      commitLine(m_snap);
+      return;
+    }
     if (!m_arcPress) {
       return;
     }
@@ -718,7 +791,13 @@ private:
     if (m_c.typed(QStringLiteral("length"))) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("length")}, {QStringLiteral("line"), line}},
                       m_c.fieldExpression(QStringLiteral("length")));
+    } else if (dimensionNewShapes()) {
+      if (const CurveData* drawn = op.model().curve(line)) {
+        op.addDimension({{QStringLiteral("type"), QStringLiteral("length")}, {QStringLiteral("line"), line}},
+                        drawnSize(dist(drawn->curve.a, drawn->curve.b)));
+      }
     }
+    if (const CurveData* drawn = op.model().curve(line)) placeFromOrigin(op, drawn->start); // PureCAD
     if (angle && !m_previous.isEmpty() && !m_prevArc) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("angle")},
                        {QStringLiteral("a"), m_previous},
@@ -916,6 +995,11 @@ private:
   std::optional<Inference> m_inference;
   std::optional<AutoPlan> m_plan; // the auto constraints of the next line
   bool m_arcPress = false;
+  // PureCAD: Drag draws a line; Rest at the end for a tangent arc.
+  bool m_dragLinePress = false;
+  QPointF m_dragLineAt;
+  QElapsedTimer m_restAt;
+  bool m_restArc = false;
   QPointF m_arcPressAt;
   // Pressed on the end of a line or an arc to start the chain (mitcad#1393).
   bool m_arcFromFirst = false;
@@ -1027,6 +1111,71 @@ protected:
 // a midpoint constraint (`sketch.add_line` with `midpoint`). Length and
 // Angle fields as the Line tool's first line has; horizontal, vertical and
 // the snapped points held as the Line tool holds them.
+// PureCAD: Preferences › Sketch › Extended construction line tools: a
+// construction line through two points reaching far past them both ways
+// (Construction Line), or from the first point through the second
+// (Construction Ray); always construction geometry.
+class ConstructionLineTool : public StepTool {
+public:
+  ConstructionLineTool(SketchController& c, bool ray) : StepTool(c), m_ray(ray) {}
+
+  QString name() const override {
+    return m_ray ? QObject::tr("Construction Ray") : QObject::tr("Construction Line");
+  }
+
+  void paint(ToolPreview& preview) const override {
+    if (clicked() == 0) return;
+    const auto [a, b] = ends(click(0), cursor());
+    if (dist(a, b) <= 0.0) return;
+    preview.line(a, b, ToolPreview::Style::Guide);
+    preview.points = {click(0)};
+  }
+
+protected:
+  int clicks() const override { return 2; }
+
+  QString prompt(int clicked) const override {
+    return clicked == 0 ? (m_ray ? QObject::tr("Construction Ray: click where it starts.")
+                                 : QObject::tr("Construction Line: click a point it passes through."))
+                        : QObject::tr("Click a second point for its direction.");
+  }
+
+  QVector<FieldSpec> fields(int) const override { return {}; }
+
+  void commit() override {
+    const V2 from = click(0);
+    const V2 through = click(1);
+    if (dist(from, through) <= 1e-9) return;
+    const auto [a, b] = ends(from, through);
+    SketchOp op(m_c);
+    QJsonObject cmd = op.command(QStringLiteral("sketch.add_line"));
+    cmd.insert(QStringLiteral("mode"), QStringLiteral("midpoint"));
+    Snap middle;
+    middle.at = (a + b) / 2.0;
+    Snap end;
+    end.at = b;
+    cmd.insert(QStringLiteral("center"), m_ray ? op.pointInput(middle) : op.pointInput(snapOf(0)));
+    cmd.insert(QStringLiteral("end"), op.pointInput(end));
+    cmd.insert(QStringLiteral("construction"), true);
+    QJsonObject result;
+    if (!op.run(cmd, &result)) {
+      refuse(m_c, op, name());
+      return;
+    }
+    op.commit();
+  }
+
+private:
+  // A far reach: a hundred times the view's width, at least 10 m.
+  std::pair<V2, V2> ends(const V2& from, const V2& through) const {
+    const V2 d = unit(through - from);
+    const double reach = std::max(10000.0, 100.0 * m_c.pixel() * 2000.0);
+    return m_ray ? std::pair<V2, V2>{from, from + d * reach} : std::pair<V2, V2>{from - d * reach, from + d * reach};
+  }
+
+  bool m_ray = false;
+};
+
 class MidpointLineTool : public StepTool {
 public:
   using StepTool::StepTool;
@@ -1166,7 +1315,13 @@ protected:
     if (m_c.typed(QStringLiteral("length"))) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("length")}, {QStringLiteral("line"), line}},
                       m_c.fieldExpression(QStringLiteral("length")));
+    } else if (dimensionNewShapes()) {
+      if (const CurveData* drawn = op.model().curve(line)) {
+        op.addDimension({{QStringLiteral("type"), QStringLiteral("length")}, {QStringLiteral("line"), line}},
+                        drawnSize(dist(drawn->curve.a, drawn->curve.b)));
+      }
     }
+    if (const CurveData* drawn = op.model().curve(line)) placeFromOrigin(op, drawn->start); // PureCAD
     // Exactly level or plumb as drawn, a typed angle included: only when
     // safe (SketchOp::addAuto).
     const QString inferred = axisAlignment(drawnStart, drawnEnd);
@@ -1339,6 +1494,14 @@ protected:
     if (const auto height = m_c.fieldValue(QStringLiteral("height"))) {
       p.y = a.y + (p.y >= a.y ? 1.0 : -1.0) * *height * scale;
     }
+    // PureCAD: Preferences › Sketch › Shift makes a rectangle a square.
+    if (!m_c.fieldValue(QStringLiteral("width")) && !m_c.fieldValue(QStringLiteral("height")) &&
+        QGuiApplication::keyboardModifiers().testFlag(Qt::ShiftModifier) &&
+        QSettings().value(QStringLiteral("sketchPrefs/shiftSquare"), false).toBool()) {
+      const double side = std::max(std::abs(p.x - a.x), std::abs(p.y - a.y));
+      p.x = a.x + (p.x >= a.x ? side : -side);
+      p.y = a.y + (p.y >= a.y ? side : -side);
+    }
     return p;
   }
 
@@ -1481,11 +1644,19 @@ protected:
     }
     const QString widthField =
         m_mode == QStringLiteral("three_point") ? QStringLiteral("length") : QStringLiteral("width");
-    if (m_c.typed(widthField) && !widthDimension.isEmpty()) {
-      op.addDimension(widthDimension, m_c.fieldExpression(widthField));
-    }
-    if (m_c.typed(QStringLiteral("height")) && !heightDimension.isEmpty()) {
-      op.addDimension(heightDimension, m_c.fieldExpression(QStringLiteral("height")));
+    {
+      const std::vector<V2> drawn = cornersFor(m_mode == QStringLiteral("three_point") ? click(2) : click(1));
+      const bool sized = drawn.size() == 4 && dimensionNewShapes();
+      if (m_c.typed(widthField) && !widthDimension.isEmpty()) {
+        op.addDimension(widthDimension, m_c.fieldExpression(widthField));
+      } else if (sized && !widthDimension.isEmpty()) {
+        op.addDimension(widthDimension, drawnSize(dist(drawn[0], drawn[1]))); // PureCAD
+      }
+      if (m_c.typed(QStringLiteral("height")) && !heightDimension.isEmpty()) {
+        op.addDimension(heightDimension, m_c.fieldExpression(QStringLiteral("height")));
+      } else if (sized && !heightDimension.isEmpty()) {
+        op.addDimension(heightDimension, drawnSize(dist(drawn[1], drawn[2]))); // PureCAD
+      }
     }
     // Sides that touch a circle or arc where a corner lies on it
     // (mitcad#1024).
@@ -1898,7 +2069,13 @@ protected:
     if (m_c.typed(QStringLiteral("diameter"))) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("diameter")}, {QStringLiteral("curve"), circle}},
                       m_c.fieldExpression(QStringLiteral("diameter")));
+    } else if (dimensionNewShapes()) {
+      if (const CurveData* drawn = op.model().curve(circle)) { // PureCAD
+        op.addDimension({{QStringLiteral("type"), QStringLiteral("diameter")}, {QStringLiteral("curve"), circle}},
+                        drawnSize(2.0 * drawn->curve.radius));
+      }
     }
+    if (const CurveData* drawn = op.model().curve(circle)) placeFromOrigin(op, drawn->center); // PureCAD
     if (!m_c.applyAutoConstraints(op, circle, QObject::tr("circle"))) {
       takenBack(m_c, op, name());
       m_lines.clear();
@@ -1951,7 +2128,16 @@ public:
       const V2 c = click(0);
       const double before = angleOf(m_snap.at - c);
       const double now = angleOf(snap.at - c);
-      m_sweep += std::remainder(now - before, kTwoPi);
+      if (QSettings().value(QStringLiteral("sketchPrefs/centerArcFollowsCursor"), true).toBool()) {
+        m_sweep += std::remainder(now - before, kTwoPi);
+      } else {
+        // PureCAD: Preferences › Sketch › Center-point arc follows the
+        // cursor off: always counter-clockwise from the start to the pointer.
+        const double start = angleOf(click(1) - c);
+        double turn = std::remainder(now - start, kTwoPi);
+        if (turn < 0.0) turn += kTwoPi;
+        m_sweep = turn;
+      }
     }
     StepTool::move(snap);
   }
@@ -2163,6 +2349,11 @@ protected:
     if (m_c.typed(QStringLiteral("radius"))) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("radius")}, {QStringLiteral("curve"), arc}},
                       m_c.fieldExpression(QStringLiteral("radius")));
+    } else if (dimensionNewShapes()) {
+      if (const CurveData* drawn = op.model().curve(arc)) { // PureCAD
+        op.addDimension({{QStringLiteral("type"), QStringLiteral("radius")}, {QStringLiteral("curve"), arc}},
+                        drawnSize(drawn->curve.radius));
+      }
     }
     if (!m_c.applyAutoConstraints(op, arc, QObject::tr("arc"))) {
       takenBack(m_c, op, name());
@@ -2915,6 +3106,27 @@ protected:
                        {QStringLiteral("ellipse"), id}},
                       m_c.fieldExpression(QStringLiteral("minor")));
     }
+    // PureCAD: Preferences › Sketch › Draw ellipses with their axes: its
+    // major and minor axes as construction lines through its centre.
+    if (QSettings().value(QStringLiteral("sketchPrefs/ellipsesWithAxes"), false).toBool()) {
+      Snap middle = snapOf(0);
+      if (const CurveData* made = op.model().curve(id); made != nullptr && !made->center.isEmpty()) {
+        middle = Snap();
+        middle.kind = Snap::Kind::Point;
+        middle.point = made->center;
+        middle.at = e->center;
+      }
+      for (const auto& [angle, length] : {std::pair{e->rotation, e->radius}, std::pair{e->rotation + kPi / 2.0, e->minor}}) {
+        QJsonObject axis = op.command(QStringLiteral("sketch.add_line"));
+        axis.insert(QStringLiteral("mode"), QStringLiteral("midpoint"));
+        axis.insert(QStringLiteral("center"), op.pointInput(middle));
+        Snap end;
+        end.at = e->center + polar(angle, length);
+        axis.insert(QStringLiteral("end"), op.pointInput(end));
+        axis.insert(QStringLiteral("construction"), true);
+        op.run(axis, nullptr);
+      }
+    }
     op.commit();
     qDebug().noquote() << QStringLiteral("Added ellipse %1, radii %2 and %3 mm").arg(id).arg(e->radius).arg(e->minor);
   }
@@ -3467,6 +3679,9 @@ private:
 std::unique_ptr<SketchTool> lineTool(SketchController& c) { return std::make_unique<LineTool>(c); }
 
 std::unique_ptr<SketchTool> midpointLineTool(SketchController& c) { return std::make_unique<MidpointLineTool>(c); }
+std::unique_ptr<SketchTool> constructionLineTool(SketchController& c, bool ray) {
+  return std::make_unique<ConstructionLineTool>(c, ray);
+}
 
 std::unique_ptr<SketchTool> rectangleTool(SketchController& c, const QString& mode) {
   return std::make_unique<RectangleTool>(c, mode);

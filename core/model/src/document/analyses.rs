@@ -1301,6 +1301,23 @@ impl<K: Kernel> Document<K> {
     /// Shows (hiding the others) or hides an analysis; an undo step
     /// `Show Section1` / `Hide Section1` unless nothing changes.
     pub fn set_analysis_visible(&mut self, name: &str, visible: bool) -> Result<(), ModelError> {
+        self.set_analysis_visible_with(name, visible, true)
+    }
+
+    /// PureCAD: as set_analysis_visible; `alone` false leaves the others
+    /// shown as they are (Preferences › Graphics › Single surface analysis).
+    pub fn set_analysis_visible_with(&mut self, name: &str, visible: bool, alone: bool) -> Result<(), ModelError> {
+        if !alone {
+            let i = self.analysis_index(name)?;
+            if self.state.analyses[i].visible == visible {
+                return Ok(());
+            }
+            let label = format!("{} {name}", if visible { "Show" } else { "Hide" });
+            return self.apply_with(|state| {
+                state.analyses[i].visible = visible;
+                Ok((label, (), false))
+            });
+        }
         let i = self.analysis_index(name)?;
         let others_shown = self
             .state

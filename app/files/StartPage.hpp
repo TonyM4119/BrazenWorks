@@ -127,6 +127,8 @@ class StartPage : public QWidget {
   Q_OBJECT
 
 public:
+  // PureCAD: the logo drawn again (Preferences › Appearance › Logo).
+  void refreshLogo();
   // What the page asks the window to do.
   struct Host {
     // Runs a command of the window by its id ("file.new_design").
@@ -205,6 +207,7 @@ protected:
   void dropEvent(QDropEvent* event) override;
 
 private:
+  QPointer<QLabel> m_logo; // PureCAD: the brand's logo (refreshLogo)
   // Its place: the whole view, its rounded backdrop and its content below
   // the floating rows and the workspace tabs, its footer above the message
   // band.

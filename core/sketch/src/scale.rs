@@ -187,6 +187,18 @@ impl SketchEdit<'_> {
         id: ConstraintUid,
         measured: f64,
     ) -> Result<Option<f64>, String> {
+        self.scale_to_dimension_about(id, measured, true)
+    }
+
+    /// [`SketchEdit::scale_to_dimension`] about the sketch origin, or, with
+    /// `about_origin` false (PureCAD: Preferences › Sketch › Scale about the
+    /// sketch origin off), about the middle of the sketch's own points.
+    pub fn scale_to_dimension_about(
+        &mut self,
+        id: ConstraintUid,
+        measured: f64,
+        about_origin: bool,
+    ) -> Result<Option<f64>, String> {
         let Some(param) = self
             .def
             .dimensions
@@ -203,8 +215,33 @@ impl SketchEdit<'_> {
         if !(factor.is_finite() && factor > 0.0) || (factor - 1.0).abs() <= SCALE_EPSILON {
             return Ok(None);
         }
-        self.scale_geometry(factor, [0.0, 0.0]);
+        let center = if about_origin { [0.0, 0.0] } else { self.points_middle() };
+        self.scale_geometry(factor, center);
         Ok(Some(factor))
+    }
+
+    /// The middle of the bounding box of the sketch's own points (not its
+    /// origin, axes or references); the origin when it has none.
+    fn points_middle(&self) -> P2 {
+        let origin = super::axes::origin_point(&self.def);
+        let mut low = [f64::INFINITY; 2];
+        let mut high = [f64::NEG_INFINITY; 2];
+        for e in &self.def.entities {
+            if e.reference || e.axis.is_some() || Some(e.id) == origin {
+                continue;
+            }
+            if let EntityKind::Point { at } = &e.kind {
+                for i in 0..2 {
+                    low[i] = low[i].min(at[i]);
+                    high[i] = high[i].max(at[i]);
+                }
+            }
+        }
+        if low[0].is_finite() && high[0].is_finite() {
+            [(low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0]
+        } else {
+            [0.0, 0.0]
+        }
     }
 
     /// Whether the sketch has projected, intersected or linked geometry.

@@ -130,6 +130,7 @@ void CommandSearch::paintEvent(QPaintEvent* event) {
 // the popup still closing.
 void CommandSearch::hideEvent(QHideEvent* event) {
   QFrame::hideEvent(event);
+  emit resultsListed({}); // PureCAD
   if (QWidget* owner = parentWidget()) {
     owner->window()->activateWindow();
   }
@@ -190,7 +191,9 @@ void CommandSearch::fill(const QString& rawText) {
   captions.menuBar = tr("Menu bar");
   captions.nowhere = tr("No toolbar place");
   const CommandLayout& layout = commandLayout();
+  QStringList listed; // PureCAD: resultsListed
   for (const int index : listing.rows) {
+    if (listed.size() < 12) listed << defs[static_cast<size_t>(index)]->id;
     const CommandDef* def = defs[static_cast<size_t>(index)];
     QAction* action = m_registry.action(def->id);
     const QString place = search::placeLine(layout, def->id, captions);
@@ -210,6 +213,7 @@ void CommandSearch::fill(const QString& rawText) {
     const int row = listing.current + (listing.hint.isEmpty() ? 0 : 1);
     m_list->setCurrentItem(m_list->topLevelItem(row));
   }
+  emit resultsListed(text.isEmpty() ? QStringList() : listed);
 }
 
 void CommandSearch::choose() {
