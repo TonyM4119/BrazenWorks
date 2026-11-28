@@ -24,6 +24,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
+#include <QMap>
 #include <QImage>
 #include <QJsonDocument>
 #include <QKeyEvent>
@@ -4359,37 +4360,105 @@ bool MainWindow::hideShownAnalysis(const QString& key) {
 // PureCAD: Preferences › Graphics › Status chips › Analysis and Section: a
 // chip over the view's top left naming the analysis shown; its × hides it.
 void MainWindow::updateAnalysisChip() {
-  const QJsonObject shown = m_snapshot.shownAnalysis();
-  const QString name = shown.value(QStringLiteral("name")).toString();
-  const bool section = shown.value(QStringLiteral("type")).toString() == QStringLiteral("section");
+  // PureCAD: Preferences › Graphics › Status chips: a row over the view's
+  // top left. Analysis and Section: a chip for each analysis shown, its ×
+  // hiding it; Live details: what is selected, counted by kind; Fold items:
+  // more than one chip folds into one that opens them.
   const QSettings store;
-  const bool wanted = !name.isEmpty() &&
-                      store.value(section ? QStringLiteral("graphics/chipSection") : QStringLiteral("graphics/chipAnalysis"),
-                                  true).toBool();
-  if (!wanted) {
-    if (m_analysisChip != nullptr) m_analysisChip->hide();
+  struct Chip {
+    QString text;
+    QString tip;
+    std::function<void()> click;
+  };
+  std::vector<Chip> chips;
+  for (const QJsonValue& value : m_snapshot.analyses) {
+    const QJsonObject analysis = value.toObject();
+    if (!analysis.value(QStringLiteral("visible")).toBool()) continue;
+    const QString name = analysis.value(QStringLiteral("name")).toString();
+    const bool section = analysis.value(QStringLiteral("type")).toString() == QStringLiteral("section");
+    if (!store.value(section ? QStringLiteral("graphics/chipSection") : QStringLiteral("graphics/chipAnalysis"), true).toBool()) {
+      continue;
+    }
+    chips.push_back({(section ? tr("Section: %1") : tr("Analysis: %1")).arg(name) + QStringLiteral("   \u2715"),
+                     tr("Hide the analysis (it stays in the Browser's Analysis folder)"), [this, name] {
+                       if (canChangeModel()) {
+                         runModelCommand({{QStringLiteral("cmd"), QStringLiteral("set_analysis_visible")},
+                                          {QStringLiteral("name"), name},
+                                          {QStringLiteral("visible"), false},
+                                          {QStringLiteral("alone"), false}});
+                       }
+                     }});
+  }
+  if (store.value(QStringLiteral("graphics/chipLiveDetails"), true).toBool() && m_mode == Mode::Idle && !m_selection.isEmpty()) {
+    QMap<QString, int> counts;
+    for (const SelectionItem& item : m_selection) {
+      switch (item.kind) {
+      case SelectKind::Face: ++counts[tr("faces")]; break;
+      case SelectKind::Edge: ++counts[tr("edges")]; break;
+      case SelectKind::Vertex: ++counts[tr("vertices")]; break;
+      case SelectKind::Body: ++counts[tr("bodies")]; break;
+      case SelectKind::Component: ++counts[tr("components")]; break;
+      case SelectKind::Profile: ++counts[tr("profiles")]; break;
+      default: ++counts[tr("items")]; break;
+      }
+    }
+    QStringList parts;
+    for (auto it = counts.cbegin(); it != counts.cend(); ++it) parts << QStringLiteral("%1 %2").arg(it.value()).arg(it.key());
+    chips.push_back({parts.join(QStringLiteral(" \u00b7 ")), tr("Selected (Esc clears)"), [this] { clearSelection(); }});
+  }
+  const bool fold = chips.size() > 1 && store.value(QStringLiteral("graphics/chipFoldItems"), true).toBool() && !m_chipsOpen;
+  if (m_chipRow == nullptr) {
+    m_chipRow = new QWidget(m_viewer);
+    m_chipRow->setObjectName(QStringLiteral("statusChips"));
+    auto* row = new QHBoxLayout(m_chipRow);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(6);
+  }
+  auto* row = static_cast<QHBoxLayout*>(m_chipRow->layout());
+  while (QLayoutItem* item = row->takeAt(0)) {
+    delete item->widget();
+    delete item;
+  }
+  if (chips.empty()) {
+    m_chipsOpen = false;
+    m_chipRow->hide();
     return;
   }
-  if (m_analysisChip == nullptr) {
-    m_analysisChip = new QToolButton(m_viewer);
-    m_analysisChip->setObjectName(QStringLiteral("analysisChip"));
-    m_analysisChip->setCursor(Qt::PointingHandCursor);
-    m_analysisChip->setToolTip(tr("Hide the analysis (it stays in the Browser's Analysis folder)"));
-    connect(m_analysisChip, &QToolButton::clicked, this, [this] { hideShownAnalysis(QString()); });
-  }
   const bool dark = isDarkTheme();
-  m_analysisChip->setStyleSheet(QStringLiteral("QToolButton#analysisChip { background: %1; color: %2; border: 1px solid %3;"
-                                               " border-radius: 12px; padding: 3px 12px; }"
-                                               "QToolButton#analysisChip:hover { background: %4; }")
-                                    .arg(dark ? QStringLiteral("#2a313b") : QStringLiteral("#ffffff"),
-                                         dark ? QStringLiteral("#e6eaf0") : QStringLiteral("#16243a"),
-                                         dark ? QStringLiteral("#46505e") : QStringLiteral("#c9d0da"),
-                                         dark ? QStringLiteral("#353e4a") : QStringLiteral("#e4eaf4")));
-  m_analysisChip->setText((section ? tr("Section: %1") : tr("Analysis: %1")).arg(name) + QStringLiteral("   \u2715"));
-  m_analysisChip->adjustSize();
-  m_analysisChip->move(16, m_viewer->overlayInsets().top() + 16);
-  m_analysisChip->show();
-  m_analysisChip->raise();
+  const QString style = QStringLiteral("QToolButton { background: %1; color: %2; border: 1px solid %3; border-radius: 12px;"
+                                       " padding: 3px 12px; } QToolButton:hover { background: %4; }")
+                            .arg(dark ? QStringLiteral("#2a313b") : QStringLiteral("#ffffff"),
+                                 dark ? QStringLiteral("#e6eaf0") : QStringLiteral("#16243a"),
+                                 dark ? QStringLiteral("#46505e") : QStringLiteral("#c9d0da"),
+                                 dark ? QStringLiteral("#353e4a") : QStringLiteral("#e4eaf4"));
+  const auto addChip = [&](const QString& text, const QString& tip, const std::function<void()>& click) {
+    auto* button = new QToolButton(m_chipRow);
+    button->setObjectName(QStringLiteral("statusChip"));
+    button->setText(text);
+    button->setToolTip(tip);
+    button->setCursor(Qt::PointingHandCursor);
+    button->setStyleSheet(style);
+    connect(button, &QToolButton::clicked, this, [click] { QTimer::singleShot(0, click); });
+    row->addWidget(button);
+  };
+  if (fold) {
+    addChip(tr("%1 items \u25be").arg(chips.size()), tr("Open the chips"), [this] {
+      m_chipsOpen = true;
+      updateAnalysisChip();
+    });
+  } else {
+    for (const Chip& chip : chips) addChip(chip.text, chip.tip, chip.click);
+    if (m_chipsOpen) {
+      addChip(QStringLiteral("\u25b4"), tr("Fold the chips"), [this] {
+        m_chipsOpen = false;
+        updateAnalysisChip();
+      });
+    }
+  }
+  m_chipRow->adjustSize();
+  m_chipRow->move(16, m_viewer->overlayInsets().top() + 16);
+  m_chipRow->show();
+  m_chipRow->raise();
 }
 
 void MainWindow::clearSelection() {
@@ -7770,6 +7839,7 @@ void MainWindow::setSelection(const Selection& items) {
     }
     m_viewer->setHiddenEdgesOf(dashed);
     updateProfileOperations(); // PureCAD
+    updateAnalysisChip(); // PureCAD: Live details
     // PureCAD: Preferences › Tools › Direct interaction: one face picked on
     // an idle view brings Press Pull's arrow on it at once, to drag.
     if (m_mode == Mode::Idle && !m_session && m_selection.size() == 1 &&

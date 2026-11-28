@@ -1344,7 +1344,8 @@ private:
   // view, Esc hiding it).
   bool hideShownAnalysis(const QString& key);
   void updateAnalysisChip();
-  QToolButton* m_analysisChip = nullptr;
+  QWidget* m_chipRow = nullptr; // PureCAD: Graphics › Status chips
+  bool m_chipsOpen = false;
   void updateProfileOperations(); // PureCAD: Graphics › Profile operations
   QFrame* m_profileBar = nullptr;
   QFrame* m_searchRow = nullptr; // PureCAD: Layout › search results in the ribbon
