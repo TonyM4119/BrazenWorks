@@ -62,6 +62,13 @@ std::optional<V2> leavingDirection(const SketchModel& model, const QString& poin
 
 namespace {
 
+// PureCAD: Preferences › Sketch › Dimension new shapes fully: the sizes of
+// what a tool draws dimensioned as drawn when none was typed.
+bool dimensionNewShapes() {
+  return QSettings().value(QStringLiteral("sketchPrefs/dimensionNewShapes"), false).toBool();
+}
+QString drawnSize(double millimetres) { return QString::number(millimetres, 'g', 10) + QStringLiteral(" mm"); }
+
 using Style = ToolPreview::Style;
 
 // Feed drawing geometry through the placed-dimension renderer, so the
@@ -759,6 +766,11 @@ private:
     if (m_c.typed(QStringLiteral("length"))) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("length")}, {QStringLiteral("line"), line}},
                       m_c.fieldExpression(QStringLiteral("length")));
+    } else if (dimensionNewShapes()) {
+      if (const CurveData* drawn = op.model().curve(line)) {
+        op.addDimension({{QStringLiteral("type"), QStringLiteral("length")}, {QStringLiteral("line"), line}},
+                        drawnSize(dist(drawn->curve.a, drawn->curve.b)));
+      }
     }
     if (angle && !m_previous.isEmpty() && !m_prevArc) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("angle")},
@@ -1277,6 +1289,11 @@ protected:
     if (m_c.typed(QStringLiteral("length"))) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("length")}, {QStringLiteral("line"), line}},
                       m_c.fieldExpression(QStringLiteral("length")));
+    } else if (dimensionNewShapes()) {
+      if (const CurveData* drawn = op.model().curve(line)) {
+        op.addDimension({{QStringLiteral("type"), QStringLiteral("length")}, {QStringLiteral("line"), line}},
+                        drawnSize(dist(drawn->curve.a, drawn->curve.b)));
+      }
     }
     // Exactly level or plumb as drawn, a typed angle included: only when
     // safe (SketchOp::addAuto).
@@ -1600,11 +1617,19 @@ protected:
     }
     const QString widthField =
         m_mode == QStringLiteral("three_point") ? QStringLiteral("length") : QStringLiteral("width");
-    if (m_c.typed(widthField) && !widthDimension.isEmpty()) {
-      op.addDimension(widthDimension, m_c.fieldExpression(widthField));
-    }
-    if (m_c.typed(QStringLiteral("height")) && !heightDimension.isEmpty()) {
-      op.addDimension(heightDimension, m_c.fieldExpression(QStringLiteral("height")));
+    {
+      const std::vector<V2> drawn = cornersFor(m_mode == QStringLiteral("three_point") ? click(2) : click(1));
+      const bool sized = drawn.size() == 4 && dimensionNewShapes();
+      if (m_c.typed(widthField) && !widthDimension.isEmpty()) {
+        op.addDimension(widthDimension, m_c.fieldExpression(widthField));
+      } else if (sized && !widthDimension.isEmpty()) {
+        op.addDimension(widthDimension, drawnSize(dist(drawn[0], drawn[1]))); // PureCAD
+      }
+      if (m_c.typed(QStringLiteral("height")) && !heightDimension.isEmpty()) {
+        op.addDimension(heightDimension, m_c.fieldExpression(QStringLiteral("height")));
+      } else if (sized && !heightDimension.isEmpty()) {
+        op.addDimension(heightDimension, drawnSize(dist(drawn[1], drawn[2]))); // PureCAD
+      }
     }
     // Sides that touch a circle or arc where a corner lies on it
     // (mitcad#1024).
@@ -2017,6 +2042,11 @@ protected:
     if (m_c.typed(QStringLiteral("diameter"))) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("diameter")}, {QStringLiteral("curve"), circle}},
                       m_c.fieldExpression(QStringLiteral("diameter")));
+    } else if (dimensionNewShapes()) {
+      if (const CurveData* drawn = op.model().curve(circle)) { // PureCAD
+        op.addDimension({{QStringLiteral("type"), QStringLiteral("diameter")}, {QStringLiteral("curve"), circle}},
+                        drawnSize(2.0 * drawn->curve.radius));
+      }
     }
     if (!m_c.applyAutoConstraints(op, circle, QObject::tr("circle"))) {
       takenBack(m_c, op, name());
@@ -2291,6 +2321,11 @@ protected:
     if (m_c.typed(QStringLiteral("radius"))) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("radius")}, {QStringLiteral("curve"), arc}},
                       m_c.fieldExpression(QStringLiteral("radius")));
+    } else if (dimensionNewShapes()) {
+      if (const CurveData* drawn = op.model().curve(arc)) { // PureCAD
+        op.addDimension({{QStringLiteral("type"), QStringLiteral("radius")}, {QStringLiteral("curve"), arc}},
+                        drawnSize(drawn->curve.radius));
+      }
     }
     if (!m_c.applyAutoConstraints(op, arc, QObject::tr("arc"))) {
       takenBack(m_c, op, name());
