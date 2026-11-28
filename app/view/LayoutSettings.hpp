@@ -65,7 +65,7 @@ struct LayoutSettings {
   bool goToEndOfComponent = false;
   bool groupJointsInHistory = false;
   bool originAndBodiesOnTop = false;
-  bool historyByComponent = true;
+  bool historyByComponent = false; // PureCAD: off steps through every feature, as before
   bool featureMenusWholeSelection = true;
   bool componentsStartOpen = true;   // as the Browser always started (PureCAD)
   bool rowsStartClosed = false;

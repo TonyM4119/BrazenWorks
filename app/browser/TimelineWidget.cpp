@@ -293,6 +293,11 @@ public:
   // features shown, so that a run the filter hides is passed in one step.
   // PureCAD: the position after the last feature of `component`; 0 when it
   // has none.
+  // PureCAD: whether the feature at `index` is of `component`.
+  bool ofComponent(int index, const QString& component) const {
+    return index >= 0 && index < static_cast<int>(m_items.size()) && m_items[index].feature.component == component;
+  }
+
   int endOfComponent(const QString& component) const {
     for (int i = static_cast<int>(m_items.size()) - 1; i >= 0; --i) {
       if (m_items[i].feature.component == component) return i + 1;
@@ -1105,10 +1110,29 @@ TimelineWidget::TimelineWidget(const CommandContext& model, QWidget* parent)
   };
   button("start", QStyle::SP_MediaSkipBackward, "backward.end.fill", tr("Move to Beginning"), [] { return 0; });
   // A step passes over the features the filter hides (mitcad#98).
-  button("back", QStyle::SP_MediaSeekBackward, "backward.fill", tr("Step Back"),
-         [this] { return m_strip->stepBefore(m_strip->marker()); });
-  button("forward", QStyle::SP_MediaSeekForward, "forward.fill", tr("Step Forward"),
-         [this] { return m_strip->stepAfter(m_strip->marker()); });
+  // PureCAD: Preferences › Layout › History steps by component: a step
+  // passes over the features of components other than the active one.
+  const auto byComponent = [] {
+    return QSettings().value(QStringLiteral("layout/historyByComponent"), false).toBool();
+  };
+  button("back", QStyle::SP_MediaSeekBackward, "backward.fill", tr("Step Back"), [this, byComponent] {
+    int at = m_strip->stepBefore(m_strip->marker());
+    while (byComponent() && at > 0 && !m_strip->ofComponent(at - 1, m_snapshot.activeComponent)) {
+      const int next = m_strip->stepBefore(at);
+      if (next >= at) break;
+      at = next;
+    }
+    return at;
+  });
+  button("forward", QStyle::SP_MediaSeekForward, "forward.fill", tr("Step Forward"), [this, byComponent] {
+    int at = m_strip->stepAfter(m_strip->marker());
+    while (byComponent() && at < m_strip->count() && !m_strip->ofComponent(at - 1, m_snapshot.activeComponent)) {
+      const int next = m_strip->stepAfter(at);
+      if (next <= at) break;
+      at = next;
+    }
+    return at;
+  });
   // PureCAD: Preferences › Layout › Go to end stops at the component's end:
   // past the active component's last feature, while the marker is before it.
   button("end", QStyle::SP_MediaSkipForward, "forward.end.fill", tr("Move to End"), [this] {
@@ -1556,6 +1580,37 @@ void TimelineWidget::rebuild(const DocumentSnapshot& snapshot) {
       }
     }
     groups.append({group.name, first, last, m_collapsed.contains(group.name)});
+  }
+  // PureCAD: Preferences › Layout › Group joints in the History: each run
+  // of two or more joints next to each other, in no group of its own, is a
+  // "Joints" group of the History bar (folded until opened).
+  if (QSettings().value(QStringLiteral("layout/groupJointsInHistory"), false).toBool()) {
+    int runStart = -1;
+    int run = 0;
+    const auto close = [&](int end) {
+      if (run >= 2) {
+        const QString name = run == static_cast<int>(items.size()) ? tr("Joints") : tr("Joints %1").arg(runStart + 1);
+        names.insert(name);
+        if (!m_seenGroups.contains(name)) {
+          m_seenGroups.insert(name);
+          m_collapsed.insert(name);
+        }
+        for (int i = runStart; i < end; ++i) items[i].group = static_cast<int>(groups.size());
+        groups.append({name, runStart, end - 1, m_collapsed.contains(name)});
+      }
+      runStart = -1;
+      run = 0;
+    };
+    for (int i = 0; i < static_cast<int>(items.size()); ++i) {
+      const bool joint = items[i].feature.isJoint() && items[i].group < 0 && !items[i].filtered;
+      if (joint) {
+        if (runStart < 0) runStart = i;
+        ++run;
+      } else {
+        close(i);
+      }
+    }
+    close(static_cast<int>(items.size()));
   }
   m_collapsed.intersect(names); // groups that are gone
   m_strip->setItems(std::move(items), snapshot.marker, std::move(groups));
