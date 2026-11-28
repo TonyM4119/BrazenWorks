@@ -196,6 +196,9 @@ qt_add_executable(mitcad
   sketch/SketchOverlay.cpp
   sketch/SketchOverlay.hpp
   sketch/SketchPalette.cpp
+  sketch/ConstructionTools.cpp
+  sketch/ParityTools.cpp
+  sketch/SketchReport.cpp
   sketch/SketchPalette.hpp
   sketch/SketchSnap.cpp
   sketch/SketchSnap.hpp

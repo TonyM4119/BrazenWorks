@@ -73,6 +73,10 @@ pub struct AutoConstrainOptions {
     pub dimensions: bool,
     /// The curves and points to constrain; the whole sketch when None.
     pub scope: Option<Vec<Ref>>,
+    /// PureCAD (AutoConstrain from Datum): the point the positions are
+    /// measured from instead of the origin; it is placed from the origin
+    /// itself. None: the origin.
+    pub datum: Option<EntityUid>,
 }
 
 impl Default for AutoConstrainOptions {
@@ -83,6 +87,7 @@ impl Default for AutoConstrainOptions {
             relations: true,
             dimensions: true,
             scope: None,
+            datum: None,
         }
     }
 }
@@ -260,6 +265,9 @@ struct Run {
     gap: f64,
     /// How many horizontal and vertical positions were placed.
     rows: [usize; 2],
+    /// The datum point the positions are measured from, and where it is
+    /// (AutoConstrainOptions::datum); None: the origin.
+    datum: Option<(EntityUid, P2)>,
 }
 
 impl Run {
@@ -374,6 +382,7 @@ impl SketchEdit<'_> {
             placed: Vec::new(),
             gap: 1.0,
             rows: [0, 0],
+            datum: None,
         };
         run.current.store(&mut self.def.entities);
         if options.relations {
@@ -390,6 +399,14 @@ impl SketchEdit<'_> {
             self.concentric_curves(&mut run)?;
             self.symmetric_points(&mut run)?;
             self.origin_and_axes(&mut run)?;
+        }
+        if let Some(datum) = options.datum {
+            let at = *run
+                .current
+                .points
+                .get(&datum)
+                .ok_or_else(|| "the datum must be a point of the sketch".to_owned())?;
+            run.datum = Some((datum, at));
         }
         if options.dimensions {
             let view = self.view(&run);
@@ -1281,7 +1298,11 @@ impl SketchEdit<'_> {
         if run.current.status.fully_constrained.contains(&p) {
             return Ok(());
         }
-        let origin = self.run_origin(run);
+        // From the datum, but the datum itself from the origin.
+        let (origin, at) = match run.datum {
+            Some((datum, base)) if datum != p => (datum, sub(at, base)),
+            _ => (self.run_origin(run), at),
+        };
         let low = [view.low[0].min(0.0), view.low[1].min(0.0)];
         // Below the geometry, one row each, the vertical ones left of it.
         let text = [0.5 * at[0], low[1] - run.gap * (1.0 + run.rows[0] as f64)];
@@ -1311,14 +1332,20 @@ impl SketchEdit<'_> {
     fn positions(&mut self, run: &mut Run) -> Result<(), String> {
         let view = self.view(run);
         let spots: BTreeSet<EntityUid> = view.spots.iter().map(|s| s.id).collect();
+        // The datum placed first, from the origin; the points nearest to it
+        // first after.
+        let base = run.datum.map(|(_, at)| at).unwrap_or([0.0, 0.0]);
+        if let Some((datum, at)) = run.datum {
+            self.try_position(run, &view, datum, at)?;
+        }
         for (mut points, lines) in self.parts(&view) {
             if run.current.status.dof == 0 {
                 break;
             }
             // The points a relation can hold first, the nearest first.
             points.sort_by(|(a, pa), (b, pb)| {
-                (!spots.contains(a), norm(*pa))
-                    .partial_cmp(&(!spots.contains(b), norm(*pb)))
+                (!spots.contains(a), norm(sub(*pa, base)))
+                    .partial_cmp(&(!spots.contains(b), norm(sub(*pb, base))))
                     .unwrap_or(std::cmp::Ordering::Equal)
             });
             if let Some(&(p, at)) = points.first() {

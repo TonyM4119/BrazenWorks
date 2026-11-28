@@ -33,6 +33,7 @@
 #include "../sketch/FontFiles.hpp"
 #include "../sketch/SketchChains.hpp"
 #include "../sketch/SketchController.hpp"
+#include "../sketch/SketchReport.hpp"
 #include "../sketch/SketchModel.hpp"
 #include "../sketch/SketchTool.hpp"
 #include "../sketch/TextCommands.hpp"
@@ -961,8 +962,11 @@ void addFillet(CommandRegistry& registry, SketchController& c) {
   registry.add(def);
 }
 
-void addChamfer(CommandRegistry& registry, SketchController& c) {
-  CommandDef def = sketchCommand("sketch.chamfer", QObject::tr("Sketch Chamfer"), "sketch-chamfer",
+// PureCAD: SolidCraft's three chamfer commands are Sketch Chamfer opened on
+// one type (`id` and `name`; `type` the type it starts with).
+void addChamfer(CommandRegistry& registry, SketchController& c, const char* id = "sketch.chamfer",
+                const QString& name = QString(), const QString& type = QStringLiteral("equal_distance")) {
+  CommandDef def = sketchCommand(id, name.isEmpty() ? QObject::tr("Sketch Chamfer") : name, "sketch-chamfer",
                                  CommandDef::Kind::Feature);
   def.sketchCommand = true;
   def.tooltip = QObject::tr("Bevels the corner of two lines");
@@ -975,7 +979,7 @@ void addChamfer(CommandRegistry& registry, SketchController& c) {
           .withAccepts(linesOf(c)),
       selectionInput(QStringLiteral("b"), QObject::tr("Second Line"), SelectKind::SketchCurve, 1, 1)
           .withAccepts(linesOf(c)),
-      choiceInput(QStringLiteral("type"), QObject::tr("Chamfer Type"), types, QStringLiteral("equal_distance")),
+      choiceInput(QStringLiteral("type"), QObject::tr("Chamfer Type"), types, type),
       valueInput(QStringLiteral("distance"), QObject::tr("Distance"), ValueKind::Length, QStringLiteral("2")).withStepMinimum(0.0, true),
       valueInput(QStringLiteral("distance2"), QObject::tr("Distance 2"), ValueKind::Length, QStringLiteral("2")).withStepMinimum(0.0, true)
           .withVisible([](const CommandState& s) { return s.choice(QStringLiteral("type")) == QStringLiteral("two_distances"); }),
@@ -2613,6 +2617,12 @@ void registerSketchCommands(CommandRegistry& registry, SketchController& c) {
   addFillet(registry, c);
   addBlendCurve(registry, c);
   addChamfer(registry, c);
+  addChamfer(registry, c, "sketch.chamfer_equal", QObject::tr("Equal Distance Chamfer"),
+             QStringLiteral("equal_distance"));
+  addChamfer(registry, c, "sketch.chamfer_two_distances", QObject::tr("Two Distance Chamfer"),
+             QStringLiteral("two_distances"));
+  addChamfer(registry, c, "sketch.chamfer_distance_angle", QObject::tr("Distance and Angle Chamfer"),
+             QStringLiteral("distance_angle"));
   add({"sketch.trim", QObject::tr("Trim"), "trim", [&c] { c.startTool(sketch::trimTool(c)); },
        QKeySequence(Qt::Key_T), QObject::tr("Removes the piece of a curve between the curves crossing it")});
   add({"sketch.extend", QObject::tr("Extend"), "extend", [&c] { c.startTool(sketch::extendTool(c)); },
@@ -2646,6 +2656,92 @@ void registerSketchCommands(CommandRegistry& registry, SketchController& c) {
     line.tooltip = ray ? QObject::tr("A construction line from a point through another, reaching far past it")
                        : QObject::tr("A construction line through two points, reaching far past both");
     line.run = [&c, ray] { c.startTool(sketch::constructionLineTool(c, ray)); };
+    line.enabled = [] {
+      const QSettings store;
+      return store.value(QStringLiteral("sketchPrefs/extendedConstructionLines"), true).toBool() &&
+             !store.value(QStringLiteral("sketchPrefs/classicConstructionLines"), false).toBool();
+    };
+    c.setToolIcon(line.name, line.icon);
+    registry.add(line);
+  }
+  // PureCAD: SolidCraft's Create and Modify tools built on the model's
+  // commands (ParityTools.cpp, DrawTools.cpp).
+  add({"sketch.rectangle_edge_center", QObject::tr("Edge Center Rectangle"), "rectangle-center",
+       [&c] { c.startTool(sketch::edgeCenterRectangleTool(c)); }, none,
+       QObject::tr("A rectangle from the middle of one side and a corner")});
+  add({"sketch.infinite_line", QObject::tr("Infinite Line"), "line",
+       [&c] { c.startTool(sketch::constructionLineTool(c, false, false)); }, none,
+       QObject::tr("An endless line through two points, reaching far past both")});
+  add({"sketch.spline_degree5", QObject::tr("Control Point Spline (Degree 5)"), "spline-control",
+       [&c] { c.startTool(sketch::degreeSplineTool(c, 5, false)); }, none,
+       QObject::tr("A spline of degree 5 by its control points: smoother through its bends than a cubic")});
+  add({"sketch.spline_knots", QObject::tr("Control Point Spline with Knots"), "spline-control",
+       [&c] { c.startTool(sketch::degreeSplineTool(c, 3, true)); }, none,
+       QObject::tr("A spline by control points whose degree and inner knots you type")});
+  add({"sketch.fit_spline", QObject::tr("Fit Spline Within Tolerance"), "spline-fit",
+       [&c] { c.startTool(sketch::fitSplineTool(c)); }, none,
+       QObject::tr("One fit point spline along picked curves, within a tolerance of them")});
+  add({"sketch.divide_curve", QObject::tr("Divide Curve"), "sketch-split",
+       [&c] { c.startTool(sketch::divideCurveTool(c)); }, none,
+       QObject::tr("Splits an open curve into pieces of equal length")});
+  add({"sketch.merge_lines", QObject::tr("Merge Lines"), "collinear",
+       [&c] { c.startTool(sketch::mergeLinesTool(c)); }, none,
+       QObject::tr("Joins two lines that continue each other into one line")});
+  add({"sketch.transform", QObject::tr("Transform"), "move", [&c] { c.startTool(sketch::transformTool(c)); },
+       QKeySequence(Qt::Key_G), QObject::tr("Moves, turns and scales the selected geometry in one step")});
+  add({"sketch.insert_airfoil", QObject::tr("Insert Airfoil"), "spline-fit",
+       [&c] { c.startTool(sketch::airfoilTool(c)); }, none,
+       QObject::tr("A NACA four-digit airfoil section of a typed chord, its leading edge where you click")});
+  // PureCAD: SolidCraft's Polygon constraint, Sketch Constrainer and Sketch
+  // Report (SketchReport.cpp).
+  add({"sketch.constraint.polygon", QObject::tr("Polygon"), "polygon",
+       [&c] { sketch::polygonConstraint(c); }, none,
+       QObject::tr("Makes the selected closed outline of lines a regular polygon: corners on a circle, sides "
+                   "equal")},
+      CommandDef::Kind::Action);
+  add({"sketch.constrainer", QObject::tr("Sketch Constrainer"), "constraint",
+       [&c] { sketch::showSketchReport(c, true); }, none,
+       QObject::tr("Shows the degrees of freedom and what is still free, with the commands that constrain it")},
+      CommandDef::Kind::Action);
+  add({"sketch.report", QObject::tr("Sketch Report"), "constraint-one",
+       [&c] { sketch::showSketchReport(c, false); }, none,
+       QObject::tr("Lists what the sketch holds and what may be wrong with it: open ends, overlapping curves, "
+                   "redundant constraints")},
+      CommandDef::Kind::Action);
+  // PureCAD: SolidCraft's other construction lines (ConstructionTools.cpp),
+  // with the extended construction line tools.
+  struct GuideKind {
+    const char* id;
+    const char* kind;
+    QString name;
+    QString tooltip;
+  };
+  const GuideKind guides[] = {
+      {"sketch.construction_horizontal", "horizontal", QObject::tr("Horizontal Construction Line"),
+       QObject::tr("An endless horizontal construction line through a point")},
+      {"sketch.construction_vertical", "vertical", QObject::tr("Vertical Construction Line"),
+       QObject::tr("An endless vertical construction line through a point")},
+      {"sketch.construction_angle", "angle", QObject::tr("Construction Line at Angle"),
+       QObject::tr("An endless construction line through a point at a typed angle")},
+      {"sketch.construction_parallel", "parallel", QObject::tr("Parallel Construction Line"),
+       QObject::tr("An endless construction line through a point, parallel to a line")},
+      {"sketch.construction_perpendicular", "perpendicular", QObject::tr("Perpendicular Construction Line"),
+       QObject::tr("An endless construction line through a point, square to a line")},
+      {"sketch.construction_tangent_from", "tangent_from", QObject::tr("Tangent through External Point"),
+       QObject::tr("An endless construction line from a point outside a circle or arc, touching it")},
+      {"sketch.construction_tangent_at", "tangent_at", QObject::tr("Tangent at Curve Point"),
+       QObject::tr("An endless construction line touching a curve where you click it")},
+      {"sketch.construction_common_tangent", "common_tangent", QObject::tr("Common Tangent"),
+       QObject::tr("An endless construction line touching two circles or arcs")},
+      {"sketch.construction_bisector", "bisector", QObject::tr("Angle Bisector"),
+       QObject::tr("An endless construction line halving the angle between two lines")},
+  };
+  for (const GuideKind& guide : guides) {
+    CommandDef line = sketchCommand(guide.id, guide.name, "construction", CommandDef::Kind::Tool);
+    line.tooltip = guide.tooltip;
+    line.keywords = {QStringLiteral("construction"), QStringLiteral("xline"), QStringLiteral("guide")};
+    const QString kind = QString::fromLatin1(guide.kind);
+    line.run = [&c, kind] { c.startTool(sketch::guideLineTool(c, kind)); };
     line.enabled = [] {
       const QSettings store;
       return store.value(QStringLiteral("sketchPrefs/extendedConstructionLines"), true).toBool() &&

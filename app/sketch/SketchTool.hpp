@@ -146,7 +146,21 @@ protected:
 std::unique_ptr<SketchTool> lineTool(SketchController& c);
 // A line from its midpoint and an end (mitcad#1393).
 std::unique_ptr<SketchTool> midpointLineTool(SketchController& c);
-std::unique_ptr<SketchTool> constructionLineTool(SketchController& c, bool ray); // PureCAD
+// PureCAD; with `construction` false a plain endless line (Infinite Line)
+std::unique_ptr<SketchTool> constructionLineTool(SketchController& c, bool ray, bool construction = true);
+// PureCAD: a control point spline of `degree`; with `knots` its inner knots typed
+std::unique_ptr<SketchTool> degreeSplineTool(SketchController& c, int degree, bool knots);
+// PureCAD: horizontal, vertical, angle, parallel, perpendicular, tangent_from,
+// tangent_at, common_tangent, bisector (ConstructionTools.cpp)
+std::unique_ptr<SketchTool> guideLineTool(SketchController& c, const QString& kind);
+// PureCAD (ParityTools.cpp): SolidCraft's Edge Center Rectangle, Divide
+// Curve, Fit Spline Within Tolerance, Merge Lines and Transform.
+std::unique_ptr<SketchTool> edgeCenterRectangleTool(SketchController& c);
+std::unique_ptr<SketchTool> divideCurveTool(SketchController& c);
+std::unique_ptr<SketchTool> fitSplineTool(SketchController& c);
+std::unique_ptr<SketchTool> mergeLinesTool(SketchController& c);
+std::unique_ptr<SketchTool> transformTool(SketchController& c);
+std::unique_ptr<SketchTool> airfoilTool(SketchController& c);
 // mode: two_point, three_point, center
 std::unique_ptr<SketchTool> rectangleTool(SketchController& c, const QString& mode);
 // mode: two_point, center; the corners rounded (mitcad#867)

@@ -43659,3 +43659,19 @@ flush bracket, the probe limit), and the UI test
 `tools/ui-mcp-long-query-test.sh` (part 2: the probe ends less than a
 second after the cancel; part 4: the Interference command as a job, the
 window answering meanwhile, the dialog's Esc ending it).
+
+## PureCAD: SolidCraft sketch parity
+
+**AutoConstrain from Datum.** `sketch.auto_constrain` takes `datum` (a
+sketch point, `"p4"`): the positions its dimensions add are measured from
+that point instead of the origin, the parts' points nearest to it first;
+the datum itself is placed from the origin. Anything but a point is
+refused in words (`the datum must be a sketch point`).
+
+**Control Point Spline with Knots.** `sketch.spline` with `degree` takes
+`knots`, the full knot vector: as many knots as control points plus the
+degree plus one, never falling, clamped (the first and the last `degree +
+1` knots equal), no inner knot repeated more than `degree` times and none
+equal to an end knot. Left out, the clamped uniform vector as before. A
+wrong vector is refused in words (`a degree 3 spline with 4 control points
+needs 8 knots, got 7`).

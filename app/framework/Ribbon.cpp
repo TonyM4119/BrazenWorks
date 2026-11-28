@@ -2168,6 +2168,8 @@ namespace {
     QT_TRANSLATE_NOOP("RibbonName", "Joinery"), QT_TRANSLATE_NOOP("RibbonName", "Mesh"),
     // Sketch blocks (mitcad#2110).
     QT_TRANSLATE_NOOP("RibbonName", "Blocks"),
+    // PureCAD: SolidCraft's construction lines and splines.
+    QT_TRANSLATE_NOOP("RibbonName", "Construction Lines"), QT_TRANSLATE_NOOP("RibbonName", "Splines"),
     // Laser's Nest and the cut sheet's Cutting (mitcad#2553).
     QT_TRANSLATE_NOOP("RibbonName", "Nest"), QT_TRANSLATE_NOOP("RibbonName", "Cutting"),
     // Fork: the Plastic tab and the Mesh tab's Convert group.
