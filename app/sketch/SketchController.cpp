@@ -9,6 +9,10 @@
 #include <tuple>
 #include <utility>
 
+#include <QFormLayout>
+#include <QDoubleSpinBox>
+#include <QDialogButtonBox>
+#include <QDialog>
 #include <QElapsedTimer>
 #include <QAction>
 #include <QCoreApplication>
@@ -1950,9 +1954,7 @@ void SketchController::editDimension(const QString& id) {
   if (!named.isEmpty()) {
     text = QStringLiteral("%1 = %2").arg(named, text);
   }
-  openValueEditor(
-      rect.center(), text, kind,
-      [this, id, named](const QString& expression) {
+  const auto accept = [this, id, named](const QString& expression) {
         // The `name = ` deleted: the parameter gets its automatic name back
         // in the same undo step (mitcad#1577).
         const bool unname = !named.isEmpty() && namedPrefix(expression).isEmpty();
@@ -2008,7 +2010,37 @@ void SketchController::editDimension(const QString& id) {
         qDebug().noquote() << QStringLiteral("Dimension %1 = %2 (%3)")
                                   .arg(id, expression, changed != nullptr ? changed->parameter : QString());
         noteKeptParameters(result);
-      },
+      };
+  // PureCAD: Preferences › Sketch › Dimension values In a window: the value
+  // in a small window, its arrows stepping by the length or angle step.
+  if (QSettings().value(QStringLiteral("sketchPrefs/dimensionInWindow"), false).toBool() && named.isEmpty()) {
+    QDialog window(m_viewer.window());
+    window.setWindowTitle(tr("Dimension"));
+    auto* rows = new QFormLayout(&window);
+    auto* value = new QDoubleSpinBox(&window);
+    value->setObjectName(QStringLiteral("dimensionWindowValue"));
+    value->setDecimals(4);
+    value->setRange(kind == FieldSpec::Kind::Angle ? -360.0 : -1e7, kind == FieldSpec::Kind::Angle ? 360.0 : 1e7);
+    const QSettings store;
+    value->setSingleStep(kind == FieldSpec::Kind::Angle
+                             ? store.value(QStringLiteral("sketchPrefs/windowAngleStep"), 1.0).toDouble()
+                             : store.value(QStringLiteral("sketchPrefs/windowLengthStep"), 1.0).toDouble() / m_unitScale);
+    value->setSuffix(kind == FieldSpec::Kind::Angle ? QStringLiteral(" deg") : QLatin1Char(' ') + lengthUnit());
+    value->setValue(kind == FieldSpec::Kind::Angle ? d->measured * 180.0 / kPi : d->measured / m_unitScale);
+    rows->addRow(m_overlay->dimensionTooltip(*d), value);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &window);
+    connect(buttons, &QDialogButtonBox::accepted, &window, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &window, &QDialog::reject);
+    rows->addRow(buttons);
+    value->selectAll();
+    if (window.exec() == QDialog::Accepted) {
+      accept(QString::number(value->value(), 'g', 12) + value->suffix());
+    }
+    return;
+  }
+  openValueEditor(
+      rect.center(), text, kind,
+      accept,
       d->driven ? QString() : d->parameter,
       // Up and Down stop where the dimension's kind does (mitcad#1254).
       sketchDimensionStepLimit(d->type, d->signedOffset), !named.isEmpty());
