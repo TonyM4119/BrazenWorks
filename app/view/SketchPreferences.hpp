@@ -56,7 +56,7 @@ struct SketchPrefs {
   QString dimensionColor = QStringLiteral("#822a6e");
   bool dimensionRim = true;
   int largestSketch = 20000;        // points or curves
-  bool stateIcons = true;
+  bool stateIcons = false; // PureCAD: off draws the badge as before
   bool conflictColor = true;
   bool hideGlyphsZoomedOut = true;
   int glyphSize = 100;              // percent

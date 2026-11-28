@@ -2407,6 +2407,25 @@ void SketchOverlay::paint(QPainter& painter) {
   painter.drawRoundedRect(layout.badge, 4, 4);
   painter.setPen(layout.color);
   painter.drawText(layout.badge, Qt::AlignCenter, layout.status);
+  // PureCAD: Preferences › Sketch › State icons: beside the badge, a filled
+  // dot for a fully constrained sketch, a ring for a free one, a triangle
+  // for a conflict.
+  if (sketchSwitch("stateIcons", false)) {
+    const double r = 4.5;
+    const double x = layout.badge.left() >= 14.0 ? layout.badge.left() - 9.0 : layout.badge.right() + 9.0;
+    const QPointF c(x, layout.badge.center().y());
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(layout.color, 1.4));
+    if (layout.color == kStatusConflict) {
+      painter.setBrush(layout.color);
+      painter.drawPolygon(QPolygonF{c + QPointF(0, -r), c + QPointF(r, r), c + QPointF(-r, r)});
+    } else {
+      painter.setBrush(layout.color == kStatusFixed ? QBrush(layout.color) : Qt::NoBrush);
+      painter.drawEllipse(c, r, r);
+    }
+    painter.restore();
+  }
   if (!layout.pointer.isEmpty()) {
     painter.setPen(QPen(kGuideColor, 1.0));
     painter.setBrush(labelBox(220));
