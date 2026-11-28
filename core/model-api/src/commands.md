@@ -43675,3 +43675,49 @@ degree plus one, never falling, clamped (the first and the last `degree +
 equal to an end knot. Left out, the clamped uniform vector as before. A
 wrong vector is refused in words (`a degree 3 spline with 4 control points
 needs 8 knots, got 7`).
+
+**Project To Surface** is an `intersection_curve` with sketch curves as
+`first` and faces as `second` (`{"geometry": [...]}`): the curves swept
+along their sketch's normal meet the faces where they land.
+
+## PureCAD: Arrange
+
+The feature `arrange` (Fusion's Modify › Arrange, `features/arrange.rs`,
+the layout `core/model/src/arrange.rs`) lays bodies side by side on
+planes, faces or inside sketch profiles:
+
+```json
+{"type": "arrange",
+ "objects": [{"body": "F2.b0", "quantity": 4, "rotation": "quarter",
+              "priority": 1, "filler": false, "face": "F2:bottom"}],
+ "envelopes": [{"type": "plane", "plane": "xy", "width": 600, "height": 400},
+               {"type": "sketch", "sketch": "F5"},
+               {"type": "face", "face": {"body": "F1.b0", "face": "F1:top"}}],
+ "solver": "true_shape", "rotation": "all", "copies": false,
+ "spacing": 3, "frame": 5, "partial": true, "part_in_part": false,
+ "flip": false, "grain": "x"}
+```
+
+- `objects`: each a body, its `quantity` (1 by default), its own
+  `rotation` (`none`, `half`, `quarter` or `all`: every 15 degrees; left
+  out, the arrangement's `rotation`), its `priority` (1, the default, is
+  placed first), `filler` (placed last, as many copies as fit) and `face`
+  (a planar face of the body laid down on the plane; left out, the body
+  as it lies, seen along the plane's normal).
+- `envelopes`: a `plane` with a `width` and `height` from its origin along
+  its x and y axes, a `sketch` (inside its profiles, a plate less its
+  holes) or a planar `face` (inside its outline); the next one takes what
+  the one before has no room for.
+- `solver`: `true_shape` (the outlines, holes and notches included, to
+  within a cell of the envelope's longer side over 480) or `bounding_box`
+  (quarter turns only). `spacing` between objects and `frame` inside the
+  envelopes' edges (mm); `part_in_part` lets objects go in other objects'
+  holes; `grain` (`x` or `y`) keeps the objects' own x axis along it;
+  `flip` puts them on the other side of the envelopes.
+- The first copy of each body is the body moved (it keeps its id and face
+  names); the others are new bodies `<arrange>.b<j>`, faces
+  `<arrange>:inst<n>(<face>)`. With `copies` every placement is a new
+  body and the bodies stay. A copy that does not fit is a warning with
+  `partial`, else the feature fails (`not everything fits in the
+  envelopes: 1 of object 1 left over …`); the feature's information
+  notice says how many were placed and how much of the area they use.

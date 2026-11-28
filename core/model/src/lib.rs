@@ -358,6 +358,8 @@ pub use document::{BomRow, PartSignature};
 // Print plates: bodies and occurrences on plates with counts, plate-level
 // print settings, 3MF files of several plates (mitcad#1050).
 pub mod print_plates;
+// PureCAD: Arrange's layout (features::arrange).
+pub mod arrange;
 pub use document::PlateChange;
 
 // Materials' mechanical and thermal properties shown in the design's

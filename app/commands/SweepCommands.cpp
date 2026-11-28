@@ -1816,6 +1816,36 @@ CommandDef intersectionCurveCommand(const CommandContext& context) {
   return def;
 }
 
+// PureCAD: SolidCraft's Project To Surface: a sketch's curves carried along
+// its normal onto faces, where they land as 3D curves. It is an
+// Intersection Curve of the curves (swept along their sketch's normal) and
+// the faces as they are, so the feature is one and edits as one.
+CommandDef projectToSurfaceCommand(const CommandContext& context) {
+  CommandDef def = intersectionCurveCommand(context);
+  def.id = QStringLiteral("solid.project_to_surface");
+  def.name = QObject::tr("Project To Surface");
+  def.icon = QStringLiteral("project");
+  def.tooltip = QObject::tr("Carries sketch curves along the sketch's normal onto faces, as 3D curves on them");
+  def.keywords = {QStringLiteral("project"), QStringLiteral("wrap"), QStringLiteral("curve on surface"),
+                  QStringLiteral("3d curve")};
+  InputDef& curves = def.inputs[0];
+  curves.label = QObject::tr("Curves");
+  curves.filter = SelectKind::SketchCurve;
+  curves.tooltip = QObject::tr("The sketch curves to carry onto the faces, along their sketch's normal");
+  InputDef& faces = def.inputs[1];
+  faces.label = QObject::tr("Faces");
+  faces.filter = SelectKind::Face;
+  faces.tooltip = QObject::tr("The faces the curves land on");
+  faces.test = [](const SelectionItem& item) { return item.kind == SelectKind::Face; };
+  def.enabled = [&context] { return hasSketches(context, true) && hasBodies(context); };
+  def.describe = [](const CommandState& state, const CommandContext&) {
+    return QStringLiteral("Projected %1 curve(s) onto %2 face(s)")
+        .arg(state.items(QStringLiteral("first")).size())
+        .arg(state.items(QStringLiteral("second")).size());
+  };
+  return def;
+}
+
 // ---------------------------------------------------------------------------
 // Helix Curve (mitcad#1777): a helical 3D curve about an axis, a path for
 // the features after it as an Intersection Curve's curve is. On a

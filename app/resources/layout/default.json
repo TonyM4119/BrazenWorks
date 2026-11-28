@@ -45,7 +45,7 @@
             "-",
             {
               "submenu": "Curves",
-              "entries": ["solid.helix", "solid.intersection_curve", "solid.helix_curve", "solid.isoparametric_curve"]
+              "entries": ["solid.helix", "solid.intersection_curve", "solid.helix_curve", "solid.isoparametric_curve", "solid.project_to_surface"]
             },
             "-",
             "solid.plastic",
@@ -99,6 +99,7 @@
             },
             "-",
             "solid.align",
+            "solid.arrange",
             "-",
             {"submenu": "Joinery", "entries": ["solid.dogbone", "solid.mortise_tenon"]},
             "-",
@@ -1075,6 +1076,7 @@
                 "sketch.project_again",
                 "solid.intersection_curve",
                 "solid.isoparametric_curve",
+                "solid.project_to_surface",
                 "solid.mesh_section"
               ]
             },

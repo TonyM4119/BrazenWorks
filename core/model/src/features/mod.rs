@@ -222,10 +222,12 @@ pub use offset_surface::OffsetSurfaceDef;
 pub use ruled_surface::RuledSurfaceDef;
 pub mod sheet_edges;
 pub use sheet_edges::OpeningEdgesRef;
+pub mod arrange; // PureCAD
 pub mod reverse_normal;
 pub mod trim_surface;
 pub mod unstitch;
 pub mod untrim_surface;
+pub use arrange::ArrangeDef; // PureCAD
 pub use reverse_normal::ReverseNormalDef;
 pub use trim_surface::TrimSurfaceDef;
 pub use unstitch::UnstitchDef;
@@ -586,6 +588,8 @@ feature_types! {
     // Mesh Smooth, Combine, Offset and Shell, Align, Plane Cut (mitcad#2515).
     MeshSmooth(MeshSmoothDef), MeshCombine(MeshCombineDef), MeshOffset(MeshOffsetDef),
     MeshAlign(MeshAlignDef), MeshPlaneCut(MeshPlaneCutDef),
+    // PureCAD: Arrange (Fusion's Modify › Arrange).
+    Arrange(ArrangeDef),
 }
 
 /// Brings a feature definition in an earlier form up to date before it is

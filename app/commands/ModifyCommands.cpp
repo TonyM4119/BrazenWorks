@@ -47,6 +47,7 @@ void registerModifyCommands(CommandRegistry& registry, const CommandContext& con
   // Moving bodies and components.
   registry.add(moveCommand(context));
   registry.add(alignCommand(context));
+  registry.add(arrangeCommand(context)); // PureCAD: Fusion's Modify › Arrange
   // Joinery.
   registry.add(dogboneCommand(context));      // mitcad#1011
   registry.add(mortiseTenonCommand(context)); // mitcad#1012

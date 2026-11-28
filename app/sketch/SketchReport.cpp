@@ -176,11 +176,14 @@ void showSketchReport(SketchController& c, bool constrainer) {
   column->addWidget(text);
   auto* actions = new QHBoxLayout;
   const QString uid = c.uid();
+  // The window outlives this call: it holds the controller by pointer.
+  SketchController* controller = &c;
   // Selects these sketch items in the view (and the browser).
-  const auto selectButton = [&c, actions, dialog, uid](const QString& label, const QStringList& ids, SelectKind kind) {
+  const auto selectButton = [controller, actions, dialog, uid](const QString& label, const QStringList& ids,
+                                                                SelectKind kind) {
     auto* button = new QPushButton(label);
     button->setEnabled(!ids.isEmpty());
-    QObject::connect(button, &QPushButton::clicked, dialog, [&c, ids, kind, uid] {
+    QObject::connect(button, &QPushButton::clicked, dialog, [controller, ids, kind, uid] {
       Selection items;
       for (const QString& id : ids) {
         SelectionItem item;
@@ -189,7 +192,7 @@ void showSketchReport(SketchController& c, bool constrainer) {
         item.name = id;
         items.append(item);
       }
-      c.host().setSelection(items);
+      controller->host().setSelection(items);
     });
     actions->addWidget(button);
   };
@@ -201,9 +204,9 @@ void showSketchReport(SketchController& c, bool constrainer) {
                                     std::pair{QStringLiteral("sketch.show_unconstrained"),
                                               QObject::tr("Show Unconstrained")}}) {
       auto* button = new QPushButton(label);
-      QObject::connect(button, &QPushButton::clicked, dialog, [&c, dialog, commandId = id] {
+      QObject::connect(button, &QPushButton::clicked, dialog, [controller, dialog, commandId = id] {
         dialog->close();
-        c.host().trigger(commandId);
+        controller->host().trigger(commandId);
       });
       actions->addWidget(button);
     }

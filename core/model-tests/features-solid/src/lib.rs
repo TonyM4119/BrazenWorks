@@ -51,3 +51,5 @@ mod mirror_rebuild_tests;
 mod split_body_keep_tests;
 // Boundary Surface's Fill a Loop through guide curves (mitcad#2526).
 mod boundary_guides_tests;
+// PureCAD: Arrange (Fusion's Modify › Arrange).
+mod arrange_tests;
