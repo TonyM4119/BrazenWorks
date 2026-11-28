@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <Graphic3d_RenderingParams.hxx>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -1926,6 +1927,7 @@ private:
   void paintPlaneNames(QPainter& painter);
   void paintViewAngles(QPainter& painter); // PureCAD: Graphics › View angles
   void paintQuickMeasurement(QPainter& painter);
+  void showOcclusion(bool on); // PureCAD: Graphics › Ambient occlusion
   void remove(const occ::handle<AIS_Shape>& object);
   void activatePicking(const occ::handle<AIS_Shape>& object);
   void activateAllPicking();
@@ -2501,6 +2503,13 @@ private:
   QPointer<ViewPaintLayer> m_viewAngles; // PureCAD: paintViewAngles
   QPointer<ViewPaintLayer> m_quickLayer; // PureCAD: paintQuickMeasurement
   QString m_quickText;
+  // PureCAD: Graphics › Ambient occlusion (showOcclusion).
+  bool m_ambientOcclusion = false;
+  bool m_occlusionShown = false;
+  int m_occlusionFrames = 0;
+  QTimer* m_occlusionTimer = nullptr;
+  QTimer* m_occlusionFrameTimer = nullptr;
+  Graphic3d_RenderingParams m_occlusionSaved;
   std::vector<occ::handle<AIS_Shape>> m_oldPlaceGhosts; // PureCAD: setOldPlaceGhosts
   std::set<std::string> m_hiddenEdgesShown; // PureCAD: setHiddenEdgesOf
   struct RulerAxis {

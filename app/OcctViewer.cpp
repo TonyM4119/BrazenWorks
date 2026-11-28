@@ -2294,6 +2294,20 @@ OcctViewer::OcctViewer(QWidget* parent) : QOpenGLWidget(parent) {
   bool stepSet = false;
   const int step = qEnvironmentVariableIntValue("MITCAD_TEST_HIGHLIGHT_STEP_MS", &stepSet);
   m_highlightStepMs = stepSet && step >= 0 ? step : -1;
+  // PureCAD: Ambient occlusion's rest and its accumulating frames.
+  m_occlusionTimer = new QTimer(this);
+  m_occlusionTimer->setSingleShot(true);
+  m_occlusionTimer->setInterval(700);
+  connect(m_occlusionTimer, &QTimer::timeout, this, [this] { showOcclusion(m_ambientOcclusion); });
+  m_occlusionFrameTimer = new QTimer(this);
+  m_occlusionFrameTimer->setInterval(33);
+  connect(m_occlusionFrameTimer, &QTimer::timeout, this, [this] {
+    if (++m_occlusionFrames > 48) {
+      m_occlusionFrameTimer->stop();
+      return;
+    }
+    requestFrame();
+  });
   m_restTimer = new QTimer(this);
   m_restTimer->setSingleShot(true);
   m_restTimer->setInterval(kRestMilliseconds);
@@ -8274,7 +8288,43 @@ bool OcctViewer::isOnOrientationCube(const QPointF& position) {
   return !occ::handle<AIS_ViewCubeOwner>::DownCast(m_context->DetectedOwner()).IsNull();
 }
 
-void OcctViewer::cameraMoved() { m_restTimer->start(); }
+void OcctViewer::cameraMoved() {
+  m_restTimer->start();
+  // PureCAD: Ambient occlusion: back to the fast drawing while the view moves.
+  if (m_occlusionShown) {
+    showOcclusion(false);
+  }
+  if (m_ambientOcclusion && m_occlusionTimer != nullptr) {
+    m_occlusionTimer->start();
+  }
+}
+
+// PureCAD: Preferences › Graphics › Ambient occlusion. OCCT shades it only in
+// path tracing, so once the view has rested 0.7 s it is path traced (global
+// illumination: the shading of creases and corners where light reaches
+// less), a few dozen frames accumulating; any move goes back to drawing.
+void OcctViewer::showOcclusion(bool on) {
+  if (m_view.IsNull() || on == m_occlusionShown) return;
+  if (on && (showsRenderedImage() || m_sketchInput)) return;
+  Graphic3d_RenderingParams& params = m_view->ChangeRenderingParams();
+  if (on) {
+    m_occlusionSaved = params;
+    params.Method = Graphic3d_RM_RAYTRACING;
+    params.IsGlobalIlluminationEnabled = true;
+    params.RaytracingDepth = 3;
+    params.IsShadowEnabled = true;
+    params.IsAntialiasingEnabled = true;
+    params.CoherentPathTracingMode = false;
+    m_occlusionFrames = 0;
+    m_occlusionFrameTimer->start();
+  } else {
+    params = m_occlusionSaved;
+    m_occlusionFrameTimer->stop();
+  }
+  m_occlusionShown = on;
+  qDebug().noquote() << (on ? QStringLiteral("Ambient occlusion: path traced") : QStringLiteral("Ambient occlusion: drawn"));
+  requestFrame();
+}
 
 void OcctViewer::logViewArea() {
   // Where the view is in the window, for UI tests that click in it.
@@ -11333,6 +11383,12 @@ void OcctViewer::applyGraphicsSettings(const GraphicsSettings& settings) {
   g_tintNewSurface = settings.tintNewSurface;
   g_removedMaterialRed = settings.removedMaterialRed;
   g_hatchByPart = settings.hatchByPart;
+  m_ambientOcclusion = settings.ambientOcclusion; // PureCAD
+  if (!m_ambientOcclusion) {
+    showOcclusion(false);
+  } else if (m_occlusionTimer != nullptr) {
+    m_occlusionTimer->start();
+  }
   if (g_keepDarkShapes != settings.keepDarkShapes) {
     g_keepDarkShapes = settings.keepDarkShapes;
     for (auto& [key, entry] : m_bodies) {
