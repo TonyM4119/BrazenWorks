@@ -24,7 +24,7 @@ namespace mitcad {
 struct SketchPrefs {
   // SNAPPING AND GUIDES
   bool centerGuides = true;
-  bool pointGuides = true;
+  bool pointGuides = false; // PureCAD: off as the sketch snapped before
   bool guideCrossings = false;
   bool lineUpPoints = false;
   bool shiftSquare = false;

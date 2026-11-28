@@ -98,8 +98,29 @@ constexpr double kDragPixels = kClickPixels;
 // A point dragged with these held goes where it is dropped, without
 // snapping (mitcad#1538): Shift, or Alt where the desktop leaves Alt-drags
 // to the application, as the drawing sheet's tools.
-bool dragsFreely(Qt::KeyboardModifiers modifiers) {
-  return modifiers.testFlag(Qt::ShiftModifier) || modifiers.testFlag(Qt::AltModifier);
+bool dragsFreely(Qt::KeyboardModifiers modifiers, bool onlySaved = false) {
+  // PureCAD: Preferences › Sketch › Hold to stop snapping: Ctrl/Cmd or Alt,
+  // Ctrl/Cmd, Alt or Shift once saved; Shift or Alt as before until then.
+  static QElapsedTimer age;
+  static int key = -1;
+  if (!age.isValid() || age.elapsed() > 1000) {
+    const QSettings store;
+    key = store.contains(QStringLiteral("sketchPrefs/stopSnappingKey"))
+              ? store.value(QStringLiteral("sketchPrefs/stopSnappingKey")).toInt()
+              : -1;
+    age.start();
+  }
+  const bool ctrl = modifiers.testFlag(Qt::ControlModifier) || modifiers.testFlag(Qt::MetaModifier);
+  const bool alt = modifiers.testFlag(Qt::AltModifier);
+  const bool shift = modifiers.testFlag(Qt::ShiftModifier);
+  if (onlySaved && key < 0) return false;
+  switch (key) {
+  case 0: return ctrl || alt;
+  case 1: return ctrl;
+  case 2: return alt;
+  case 3: return shift;
+  default: return shift || alt;
+  }
 }
 // Sketch geometry this near the cursor is under it.
 constexpr double kPointPixels = 8.0;
@@ -3817,7 +3838,8 @@ void SketchController::updateCursor(const QPointF& position) {
     setPointerText(QString());
     return;
   }
-  if (m_tool && m_tool->snaps()) {
+  // PureCAD: the saved Hold to stop snapping key also frees the tools' point.
+  if (m_tool && m_tool->snaps() && !dragsFreely(QGuiApplication::keyboardModifiers(), true)) {
     SnapSettings settings;
     settings.model = &m_model;
     settings.toScreen = [this](const V2& p) { return toScreen(p); };
@@ -3837,6 +3859,12 @@ void SketchController::updateCursor(const QPointF& position) {
     settings.extensions = m_extensionSnap && !dragsFreely(QGuiApplication::keyboardModifiers());
     settings.acquired = m_acquired;
     settings.midpoints = sketchMidpointSnaps(); // PureCAD
+    {
+      const QSettings store; // PureCAD: Sketch › guides from points
+      settings.lineUp = store.value(QStringLiteral("sketchPrefs/lineUpPoints"), false).toBool();
+      settings.pointGuides = store.value(QStringLiteral("sketchPrefs/pointGuides"), false).toBool();
+      settings.guideCrossings = store.value(QStringLiteral("sketchPrefs/guideCrossings"), false).toBool();
+    }
     m_snap = snap(settings, *raw, position);
   } else {
     m_snap = Snap();

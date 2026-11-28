@@ -2017,6 +2017,14 @@ void SketchOverlay::paintSnap(QPainter& painter) const {
     }
   }
   const Snap& snap = m_c.snapped();
+  // PureCAD: a point lined up with others: dashed guides from them.
+  if (!snap.guideFrom.empty() && m_c.cursorInView()) {
+    ToolPreview preview;
+    for (const V2& from : snap.guideFrom) {
+      preview.line(from, snap.at, ToolPreview::Style::Guide);
+    }
+    paintPreview(painter, preview);
+  }
   if (!snap.onGeometry() || !m_c.cursorInView()) {
     return;
   }
