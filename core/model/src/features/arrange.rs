@@ -22,12 +22,12 @@ use serde::{Deserialize, Serialize};
 use super::geom_ref::{GeomRef, Want, resolve_plane};
 use super::mapping::map_params;
 use super::{
-    BodyChange, CheckContext, EvalContext, Evaluate, FeatureInfo, FeatureOutput, References,
-    is_false,
+    BodyChange, CheckContext, EvalContext, Evaluate, FeatureInfo, FeatureOutput, PlacementChange,
+    References, is_false,
 };
 use crate::arrange::{self as layout, Grain, Item, Options, Rotations, Shape2, Solver};
 use crate::datum::Vec3;
-use crate::ids::{BodyUid, FeatureUid};
+use crate::ids::{BodyUid, FeatureUid, OccurrenceUid};
 use crate::kernel::Kernel;
 use crate::parameters::ParamId;
 use crate::topo::FaceName;
@@ -70,11 +70,16 @@ pub enum ArrangeGrain {
     Y,
 }
 
-/// One object: a body and how many of it.
+/// One object: a body and how many of it, or a component placed in the
+/// feature's component (an occurrence: it is moved, as Fusion arranges
+/// components; one copy, itself).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ArrangeObject {
-    pub body: BodyUid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<BodyUid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occurrence: Option<OccurrenceUid>,
     #[serde(default = "one")]
     pub quantity: u32,
     /// Its own turns; none: the arrangement's.
@@ -277,7 +282,9 @@ impl FeatureInfo for ArrangeDef {
     fn references(&self) -> References {
         let mut references = References::default();
         for object in &self.objects {
-            references.body(object.body);
+            if let Some(body) = object.body {
+                references.body(body);
+            }
         }
         for envelope in &self.envelopes {
             match envelope {
@@ -299,7 +306,19 @@ impl FeatureInfo for ArrangeDef {
             return Err("arrange needs an envelope: a sketch, a face or a plane".to_owned());
         }
         for object in &self.objects {
-            ctx.body(object.body)?;
+            match (object.body, object.occurrence) {
+                (Some(body), None) => {
+                    ctx.body(body)?;
+                }
+                (None, Some(_)) => {
+                    if object.quantity != 1 || object.filler || self.copies || object.face.is_some() {
+                        return Err("a component is arranged as itself: one of it, no filler, no copies and no \
+                                    face laid down (copy the component to arrange more of it)"
+                            .to_owned());
+                    }
+                }
+                _ => return Err("an object is a body or a component".to_owned()),
+            }
             if object.quantity == 0 && !object.filler {
                 return Err("an object's quantity must be at least 1".to_owned());
             }
@@ -432,7 +451,10 @@ impl ArrangeDef {
 /// An object as the layout sees it: its body turned (a face laid down) and
 /// seen in the first envelope's frame.
 struct Prepared<S> {
-    shape: S,
+    /// The body; none for a component.
+    shape: Option<S>,
+    /// A component: where it is placed now.
+    placed: Option<(OccurrenceUid, Transform)>,
     /// The body's turn before it is laid out (the face laid down).
     turn: M3,
     /// Its lowest point along the frame's normal: lifted onto the plane.
@@ -446,27 +468,75 @@ impl<K: Kernel> Evaluate<K> for ArrangeDef {
         let mut prepared = Vec::new();
         let mut items = Vec::new();
         for object in &self.objects {
-            let shape = ctx.body(object.body)?;
+            // The triangles to lay out, in the feature's component's
+            // coordinates: a body's, or a component's bodies where it is
+            // placed.
+            let (shape, placed, vertices, faces) = match (object.body, object.occurrence) {
+                (Some(body), _) => {
+                    let shape = ctx.body(body)?;
+                    let mesh = ctx
+                        .kernel
+                        .triangle_mesh(&shape, &tolerance())
+                        .map_err(|e| format!("body {body}: {e}"))?;
+                    (Some(shape), None, mesh.vertices, mesh.triangles)
+                }
+                (None, Some(occurrence)) => {
+                    let (component, parent) = ctx
+                        .env
+                        .assembly
+                        .occurrence(occurrence)
+                        .map(|o| (o.component, o.parent))
+                        .ok_or_else(|| format!("no occurrence {occurrence}"))?;
+                    if parent != ctx.component() {
+                        return Err(format!(
+                            "{} is not placed in the active component: arrange moves the components placed \
+                             directly in it",
+                            ctx.env.assembly.name(component)
+                        ));
+                    }
+                    let placement = ctx.placement(occurrence);
+                    let mut vertices = Vec::new();
+                    let mut triangles = Vec::new();
+                    for (_, shape) in ctx.bodies_in(component) {
+                        let mesh = ctx
+                            .kernel
+                            .triangle_mesh(&shape, &tolerance())
+                            .map_err(|e| format!("{}: {e}", ctx.env.assembly.name(component)))?;
+                        let base_index = vertices.len() as u32;
+                        vertices.extend(mesh.vertices.iter().map(|v| placement.apply_point(*v)));
+                        triangles.extend(mesh.triangles.iter().map(|t| t.map(|i| i + base_index)));
+                    }
+                    if triangles.is_empty() {
+                        return Err(format!("{} has no bodies to arrange", ctx.env.assembly.name(component)));
+                    }
+                    (None, Some((occurrence, placement)), vertices, triangles)
+                }
+                _ => return Err("an object is a body or a component".to_owned()),
+            };
             // A face laid down: its outward normal turned onto the
             // plane's normal turned over.
-            let turn = match &object.face {
-                None => IDENTITY,
-                Some(face) => {
+            let turn = match (&object.face, object.body) {
+                (Some(face), Some(body)) => {
                     let p = resolve_plane(
                         &mut *ctx,
                         &GeomRef::Face {
-                            body: object.body,
+                            body,
                             face: face.clone(),
                         },
                     )?;
                     let normal = unit(cross(p.x_axis, p.y_axis));
                     turning(normal, [-base.n[0], -base.n[1], -base.n[2]])
                 }
+                _ => IDENTITY,
             };
-            let mesh = ctx
-                .kernel
-                .triangle_mesh(&shape, &tolerance())
-                .map_err(|e| format!("body {}: {e}", object.body))?;
+            struct Mesh {
+                vertices: Vec<Vec3>,
+                triangles: Vec<[u32; 3]>,
+            }
+            let mesh = Mesh {
+                vertices,
+                triangles: faces,
+            };
             let local: Vec<Vec3> = mesh
                 .vertices
                 .iter()
@@ -491,7 +561,12 @@ impl<K: Kernel> Evaluate<K> for ArrangeDef {
                 priority: object.priority,
                 filler: object.filler,
             });
-            prepared.push(Prepared { shape, turn, lowest });
+            prepared.push(Prepared {
+                shape,
+                placed,
+                turn,
+                lowest,
+            });
         }
         let options = Options {
             solver: match self.solver {
@@ -527,6 +602,7 @@ impl<K: Kernel> Evaluate<K> for ArrangeDef {
         ));
         // Copies first, from the bodies as they are; the bodies moved last.
         let mut changes = Vec::new();
+        let mut placements = Vec::new();
         let mut moved_originals = Vec::new();
         let mut index = 0;
         for placement in &result.placements {
@@ -558,9 +634,15 @@ impl<K: Kernel> Evaluate<K> for ArrangeDef {
                 linear,
                 translation,
             };
+            if let Some((occurrence, now)) = ready.placed {
+                // A component: put where the layout takes it.
+                placements.push(PlacementChange::Set(occurrence, transform.after(&now)));
+                continue;
+            }
+            let body = object.body.expect("a body object");
             let copy = self.copies || placement.copy > 0;
             if !copy {
-                moved_originals.push((object.body, transform));
+                moved_originals.push((placement.item, body, transform));
                 continue;
             }
             index += 1;
@@ -568,15 +650,16 @@ impl<K: Kernel> Evaluate<K> for ArrangeDef {
                 feature: ctx.uid,
                 index,
             });
+            let shape = ready.shape.as_ref().expect("a body object");
             let placed = ctx
                 .kernel
-                .move_shape(&ready.shape, &transform, instance)
+                .move_shape(shape, &transform, instance)
                 .map_err(|e| e.to_string())?;
             let uid = ctx.new_body();
             changes.push(BodyChange::Set(uid, placed));
         }
-        for (body, transform) in moved_originals {
-            let shape = &prepared[self.objects.iter().position(|o| o.body == body).expect("object")].shape;
+        for (item, body, transform) in moved_originals {
+            let shape = prepared[item].shape.as_ref().expect("a body object");
             let placed = ctx
                 .kernel
                 .move_shape(shape, &transform, None)
@@ -585,6 +668,7 @@ impl<K: Kernel> Evaluate<K> for ArrangeDef {
         }
         Ok(FeatureOutput {
             changes,
+            placements,
             ..FeatureOutput::default()
         })
     }

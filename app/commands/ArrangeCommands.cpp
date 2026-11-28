@@ -72,8 +72,10 @@ CommandDef arrangeCommand(const CommandContext& context) {
                                    "places each object's box"))
           .withVisible(objectsPage),
       listInput(kObjects, QObject::tr("Components"),
-                {selectionInput(QStringLiteral("body"), QObject::tr("Body"), SelectKind::Body, 1, 1)
-                     .withTooltip(QObject::tr("The body to arrange")),
+                {selectionInput(QStringLiteral("body"), QObject::tr("Body"), SelectKind::Body | SelectKind::Component, 1,
+                                1)
+                     .withTooltip(QObject::tr("A body, or a component placed in the active component (moved as it "
+                                              "is: one of it)")),
                  valueInput(QStringLiteral("quantity"), QObject::tr("Quantity"), ValueKind::Unitless,
                             QStringLiteral("1"))
                      .withStepMinimum(1.0)
@@ -173,8 +175,15 @@ CommandDef arrangeCommand(const CommandContext& context) {
       if (body.isEmpty()) {
         continue;
       }
-      QJsonObject object{{QStringLiteral("body"), body.first().owner}};
-      const double quantity = global >= 1.0 ? global : row.value(QStringLiteral("quantity"));
+      QJsonObject object;
+      const bool component = body.first().kind == SelectKind::Component;
+      if (component) {
+        // An occurrence by its uid, the last step of its path (as Move/Copy).
+        object.insert(QStringLiteral("occurrence"), body.first().occurrence.section(QLatin1Char('/'), -1));
+      } else {
+        object.insert(QStringLiteral("body"), body.first().owner);
+      }
+      const double quantity = component ? 1.0 : global >= 1.0 ? global : row.value(QStringLiteral("quantity"));
       if (!(quantity >= 1.0) && !row.checked(QStringLiteral("filler"))) {
         return Built::failure(QObject::tr("A quantity must be at least 1."), kObjects);
       }
@@ -264,8 +273,12 @@ CommandDef arrangeCommand(const CommandContext& context) {
     for (int i = 0; i < objects.size(); ++i) {
       const QJsonObject object = objects[i].toObject();
       const QJsonValue body = object.value(QStringLiteral("body"));
-      const SelectionItem item = itemOf(QJsonObject{{QStringLiteral("body"), body}}, context);
-      if (item.isValid()) {
+      if (object.contains(QStringLiteral("occurrence"))) {
+        SelectionItem item{SelectKind::Component, QString(), QString(), QString()};
+        item.occurrence = object.value(QStringLiteral("occurrence")).toString();
+        state.setItems(rowKey(i, "body"), {item});
+      } else if (const SelectionItem item = itemOf(QJsonObject{{QStringLiteral("body"), body}}, context);
+                 item.isValid()) {
         state.setItems(rowKey(i, "body"), {item});
       }
       number(rowKey(i, "quantity"), object.value(QStringLiteral("quantity")).toDouble(1), "");

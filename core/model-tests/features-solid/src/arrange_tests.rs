@@ -105,3 +105,50 @@ fn too_many_are_refused_unless_partial() {
     command(&mut doc, json!({"cmd": "add_feature", "def": partial}));
     assert_eq!(boxes(&doc).len(), 2);
 }
+
+#[test]
+fn components_are_arranged_by_moving_their_occurrences() {
+    let mut doc = Document::new(MockKernel::default());
+    let mut occurrences = Vec::new();
+    for name in ["First", "Second"] {
+        let made = command(&mut doc, json!({"cmd": "create_component", "name": name}));
+        occurrences.push(made["occurrence"].as_str().unwrap().to_owned());
+        add_box(&mut doc, [100.0, 100.0], [10.0, 10.0, 5.0]);
+        command(&mut doc, json!({"cmd": "activate_component", "component": "C0"}));
+    }
+    let added = command(
+        &mut doc,
+        json!({"cmd": "add_feature", "def": {"type": "arrange",
+            "objects": [{"occurrence": occurrences[0], "rotation": "none"},
+                        {"occurrence": occurrences[1], "rotation": "none"}],
+            "envelopes": [{"type": "plane", "plane": "xy", "width": 30, "height": 12}],
+            "spacing": 1}}),
+    );
+    assert!(added["uid"].is_string(), "{added}");
+    // Both now lie inside the area, side by side: their placements moved
+    // them from (100, 100).
+    let components = query(&doc, json!({"query": "components"}));
+    let mut lows = Vec::new();
+    for o in components["occurrences"].as_array().unwrap() {
+        let world = &o["world"];
+        let low = [100.0 + world[0][3].as_f64().unwrap(), 100.0 + world[1][3].as_f64().unwrap()];
+        assert!(low[0] > -1e-6 && low[0] + 10.0 < 30.0 + 1e-6, "{o}");
+        assert!(low[1] > -1e-6 && low[1] + 10.0 < 12.0 + 1e-6, "{o}");
+        lows.push(low);
+    }
+    assert_eq!(lows.len(), 2);
+    assert!((lows[0][0] - lows[1][0]).abs() >= 11.0 - 1e-3, "side by side: {lows:?}");
+    // Copies of a component are refused in words.
+    let refused = doc
+        .command(&json!({"cmd": "add_feature", "def": {"type": "arrange",
+            "objects": [{"occurrence": occurrences[0], "quantity": 2}],
+            "envelopes": [{"type": "plane", "plane": "xy", "width": 30, "height": 12}]}})
+        .to_string())
+        .map(|r| r.to_string())
+        .unwrap_or_else(|e| e.to_string());
+    assert!(refused.contains("copy the component"), "{refused}");
+}
+
+fn query(doc: &Document<MockKernel>, q: Value) -> Value {
+    serde_json::from_str(&doc.query(&q.to_string()).unwrap()).unwrap()
+}
