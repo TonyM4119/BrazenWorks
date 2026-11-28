@@ -69,6 +69,31 @@ bool dimensionNewShapes() {
 }
 QString drawnSize(double millimetres) { return QString::number(millimetres, 'g', 10) + QStringLiteral(" mm"); }
 
+// PureCAD: Preferences › Sketch › Place from the sketch origin: a new
+// shape's first point dimensioned across and up from the sketch's origin.
+void placeFromOrigin(SketchOp& op, const QString& point) {
+  if (point.isEmpty() || !QSettings().value(QStringLiteral("sketchPrefs/placeFromOrigin"), false).toBool()) {
+    return;
+  }
+  QString origin;
+  V2 at{};
+  for (const PointData& p : op.model().points) {
+    if (p.fixed && norm(p.at) < 1e-9) origin = p.id;
+    if (p.id == point) at = p.at;
+  }
+  if (origin.isEmpty() || origin == point) return;
+  if (std::abs(at.x) > 1e-9) {
+    op.addDimension({{QStringLiteral("type"), QStringLiteral("horizontal_distance")},
+                     {QStringLiteral("a"), origin}, {QStringLiteral("b"), point}},
+                    drawnSize(std::abs(at.x)));
+  }
+  if (std::abs(at.y) > 1e-9) {
+    op.addDimension({{QStringLiteral("type"), QStringLiteral("vertical_distance")},
+                     {QStringLiteral("a"), origin}, {QStringLiteral("b"), point}},
+                    drawnSize(std::abs(at.y)));
+  }
+}
+
 using Style = ToolPreview::Style;
 
 // Feed drawing geometry through the placed-dimension renderer, so the
@@ -772,6 +797,7 @@ private:
                         drawnSize(dist(drawn->curve.a, drawn->curve.b)));
       }
     }
+    if (const CurveData* drawn = op.model().curve(line)) placeFromOrigin(op, drawn->start); // PureCAD
     if (angle && !m_previous.isEmpty() && !m_prevArc) {
       op.addDimension({{QStringLiteral("type"), QStringLiteral("angle")},
                        {QStringLiteral("a"), m_previous},
@@ -1295,6 +1321,7 @@ protected:
                         drawnSize(dist(drawn->curve.a, drawn->curve.b)));
       }
     }
+    if (const CurveData* drawn = op.model().curve(line)) placeFromOrigin(op, drawn->start); // PureCAD
     // Exactly level or plumb as drawn, a typed angle included: only when
     // safe (SketchOp::addAuto).
     const QString inferred = axisAlignment(drawnStart, drawnEnd);
@@ -2048,6 +2075,7 @@ protected:
                         drawnSize(2.0 * drawn->curve.radius));
       }
     }
+    if (const CurveData* drawn = op.model().curve(circle)) placeFromOrigin(op, drawn->center); // PureCAD
     if (!m_c.applyAutoConstraints(op, circle, QObject::tr("circle"))) {
       takenBack(m_c, op, name());
       m_lines.clear();
