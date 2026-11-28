@@ -35,7 +35,7 @@ struct SketchPrefs {
   bool centerArcFollowsCursor = true;
   bool extendedConstructionLines = true;
   bool classicConstructionLines = false;
-  bool mirrorUsesPreselectedLine = true;
+  bool mirrorUsesPreselectedLine = false; // PureCAD: off keeps Mirror as before
   bool clickInsideProfilePicksShapes = false;
   bool ellipsesWithAxes = true;
   bool dimensionNewShapes = false;

@@ -167,6 +167,25 @@ void addMirror(CommandRegistry& registry, SketchController& c) {
           .withAccepts(ofSketch(c)),
       mirrorLine,
   };
+  // PureCAD: Preferences › Sketch › Use the preselected construction line
+  // for Mirror: a construction line among the picks made before is the
+  // Mirror Line; the rest are the Objects.
+  def.preselected = [&c](const Selection& picked, CommandState& state, const CommandContext&) {
+    if (!QSettings().value(QStringLiteral("sketchPrefs/mirrorUsesPreselectedLine"), false).toBool() ||
+        !state.items(QStringLiteral("axis")).isEmpty()) {
+      return;
+    }
+    for (const SelectionItem& item : picked) {
+      const sketch::CurveData* curve = item.kind == SelectKind::SketchCurve ? c.model().curve(item.name) : nullptr;
+      if (curve != nullptr && curve->isLine() && curve->construction) {
+        Selection objects = state.items(QStringLiteral("entities"));
+        objects.removeAll(item);
+        state.setItems(QStringLiteral("entities"), objects);
+        state.setItems(QStringLiteral("axis"), {item});
+        return;
+      }
+    }
+  };
   def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
     const QString axis = s.items(QStringLiteral("axis")).first().name;
     QJsonArray entities;
