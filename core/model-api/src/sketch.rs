@@ -566,6 +566,11 @@ named_enum! {
             /// section (Intersect, mitcad#736).
             #[serde(default)]
             section: bool,
+            /// PureCAD: the projected curves come in as construction
+            /// geometry (Preferences › Sketch › Project references as
+            /// construction geometry), in the same undo step.
+            #[serde(default)]
+            construction: bool,
         },
         // Sketch mode (U2): a dimension's value dragged to another place.
         "sketch.set_dimension_text" => SetDimensionText {
@@ -1943,7 +1948,9 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                 occurrence,
                 context,
                 section,
+                construction,
             } => {
+                let depth = self.undo_depth();
                 let occurrence = occurrence.as_ref().map(|o| &o.0[..]);
                 let context = context.as_ref().map(|c| &c.0[..]);
                 let topo = match &source {
@@ -2002,6 +2009,23 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                         ));
                     }
                 };
+                // PureCAD: the new curves as construction geometry, one step.
+                if construction {
+                    let curves: Vec<_> = report
+                        .entities
+                        .iter()
+                        .filter_map(|r| match r {
+                            Ref::Curve(id) => Some(*id),
+                            Ref::Point(_) => None,
+                        })
+                        .collect();
+                    if !curves.is_empty() {
+                        self.edit_sketch(sketch, "Construction", |edit| {
+                            edit.set_construction(&curves, true)
+                        })?;
+                        self.merge_undo(depth, "Project");
+                    }
+                }
                 report_json(&report, self.sketch_def(sketch))
             }
             SketchCommand::ImportDxf {

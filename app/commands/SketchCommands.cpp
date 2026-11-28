@@ -526,6 +526,14 @@ void addProject(CommandRegistry& registry, SketchController& c) {
           .withAccepts([&c](const SelectionItem& item) { return projectionSourceAccepted(item, c.uid()); }),
       checkInput(QStringLiteral("linked"), QObject::tr("Projection Link"), true)
           .withTooltip(QObject::tr("The projection follows its source when the design changes")),
+      checkInput(QStringLiteral("construction"), QObject::tr("Construction"), false)
+          .withTooltip(QObject::tr("The projected curves come in as construction geometry")),
+  };
+  // PureCAD: the Construction box starts as Preferences › Sketch › Project
+  // references as construction geometry says.
+  def.init = [](CommandState& state, const CommandContext&) {
+    state.setChecked(QStringLiteral("construction"),
+                     QSettings().value(QStringLiteral("sketchPrefs/projectAsConstruction"), false).toBool());
   };
   def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
     QJsonArray commands;
@@ -543,6 +551,10 @@ void addProject(CommandRegistry& registry, SketchController& c) {
         cmd.insert(QStringLiteral("body"), item.owner);
       }
       cmd.insert(QStringLiteral("linked"), s.checked(QStringLiteral("linked")));
+      // PureCAD: Preferences › Sketch › Project references as construction.
+      if (s.checked(QStringLiteral("construction"))) {
+        cmd.insert(QStringLiteral("construction"), true);
+      }
       // Where it was picked: another component's geometry comes through
       // a link (mitcad#100).
       cmd.insert(QStringLiteral("occurrence"), item.occurrence);

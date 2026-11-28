@@ -3705,6 +3705,14 @@ void MainWindow::startFeatureCommand(const CommandDef& def, const QString& editU
   showStartingSketches(*session);
   m_session = session;
   m_lastCommand = def.id;
+  // PureCAD: Preferences › Sketch › Ask for Project options first (on, as
+  // before): off, Project with geometry picked before it projects at once.
+  if (def.id == QLatin1String("sketch.project") && !preselection.isEmpty() && editUid.isEmpty() &&
+      !QSettings().value(QStringLiteral("sketchPrefs/askProjectOptions"), true).toBool()) {
+    QTimer::singleShot(0, this, [this, session] {
+      if (m_session == session && !modelBusy()) m_session->commit();
+    });
+  }
   // Measure keeps an explode view shown (mitcad#2328): its bodies placed
   // again now that the session is the window's, whatever its start showed.
   if (def.keepsExplode && explodeDisplayed()) {
