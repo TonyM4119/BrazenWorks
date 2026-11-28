@@ -1622,7 +1622,17 @@ bool rowSelected(const QVector<BrowserNode>& selected, const BrowserNode& node) 
 
 } // namespace
 
+// PureCAD: Preferences › Layout › Feature menus act on the whole selection
+// (on, as before): off, a row's menu acts on that row alone.
+static bool menusTakeSelection() {
+  return QSettings().value(QStringLiteral("layout/featureMenusWholeSelection"), true).toBool();
+}
+
 void BrowserController::deleteNode(const BrowserNode& node) {
+  if (!menusTakeSelection()) {
+    deleteNodes({node});
+    return;
+  }
   const QVector<BrowserNode> selected = m_browser->selectedNodes();
   // Not the selection sets' links selected with an item's own row
   // (mitcad#2219).
@@ -1630,6 +1640,9 @@ void BrowserController::deleteNode(const BrowserNode& node) {
 }
 
 QStringList BrowserController::featuresToSuppress(const QString& uid, const BrowserNode& row) const {
+  if (!menusTakeSelection()) {
+    return {uid};
+  }
   QStringList features;
   if (row.isValid()) {
     const QVector<BrowserNode> selected = m_browser->selectedNodes();
