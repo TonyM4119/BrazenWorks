@@ -43721,3 +43721,9 @@ planes, faces or inside sketch profiles:
   `partial`, else the feature fails (`not everything fits in the
   envelopes: 1 of object 1 left over …`); the feature's information
   notice says how many were placed and how much of the area they use.
+
+## PureCAD: analyses shown together
+
+`set_analysis_visible` takes `alone` (default true): shown with `"alone":
+false`, the analysis is shown beside the others instead of hiding them
+(Preferences › Graphics › Single surface analysis off).

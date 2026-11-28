@@ -623,7 +623,8 @@ pub(super) fn spec(name: &str) -> Option<Value> {
             "description": "Shows an analysis (hiding the others) or hides it.",
             "properties": {
                 "name": analysis(),
-                "visible": {"type": "boolean", "description": "Shown or hidden"}
+                "visible": {"type": "boolean", "description": "Shown or hidden"},
+                "alone": {"type": "boolean", "description": "Shown: hides the other analyses (the default); false keeps them shown"}
             },
             "required": ["name", "visible"],
             "examples": [{"cmd": "set_analysis_visible", "name": "Section1", "visible": false}]

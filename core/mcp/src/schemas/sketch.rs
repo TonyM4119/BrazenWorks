@@ -437,6 +437,7 @@ fn planar(name: &str) -> Option<Value> {
                 "points": {"type": "array", "minItems": 2, "items": point("A point"), "description": "Its points in order"},
                 "degree": {"type": "integer", "minimum": 1, "description": "A B-spline by these control points; left out: a cubic through them"},
                 "closed": flag(false, "Fit points only: closed and smooth through the first point"),
+                "knots": {"type": "array", "items": {"type": "number"}, "description": "With degree: the full clamped knot vector (control points + degree + 1 knots, never falling); left out: uniform"},
                 "construction": flag(false, "A construction spline")
             },
             "required": ["sketch", "points"],
@@ -904,7 +905,8 @@ fn planar(name: &str) -> Option<Value> {
                 "relations": flag(true, "Phase 1: the relations the geometry has"),
                 "dimensions": flag(true, "Phase 2: dimensions for the degrees of freedom left"),
                 "length_tolerance": number("How far apart two places may be and still count as one, and how far a point may move (mm; 0.01 when left out)"),
-                "angle_tolerance": number("How far from level, square or parallel a direction may be (degrees, less than 45; 0.5 when left out)")
+                "angle_tolerance": number("How far from level, square or parallel a direction may be (degrees, less than 45; 0.5 when left out)"),
+                "datum": {"type": "string", "description": "A sketch point (p4) the positions are measured from instead of the origin"}
             },
             "required": ["sketch"],
             "examples": [{"cmd": "sketch.auto_constrain", "sketch": "F1"},
