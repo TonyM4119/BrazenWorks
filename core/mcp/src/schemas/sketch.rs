@@ -65,6 +65,7 @@ pub(super) const COMMANDS: &[&str] = &[
     "sketch.paste",
     "sketch.scale",
     "sketch.auto_constrain",
+    "sketch.spun_profile",
     "sketch.break",
     "sketch.blend_curve",
     "sketch.insert_block",
@@ -911,6 +912,19 @@ fn planar(name: &str) -> Option<Value> {
             "required": ["sketch"],
             "examples": [{"cmd": "sketch.auto_constrain", "sketch": "F1"},
                          {"cmd": "sketch.auto_constrain", "sketch": "F1", "entities": ["c3", "c4"], "dimensions": false, "length_tolerance": 0.05}]
+        }),
+        "sketch.spun_profile" => json!({
+            "description": "Spun Profile: the outline a body sweeps spun about an axis in the sketch's plane, added as lines (as the body is now, not linked). Result: the editing commands' fields, made (the lines), loops.",
+            "properties": {
+                "sketch": sketch(),
+                "body": {"type": "string", "description": "The body (F2.b0)"},
+                "axis": {"type": "string", "description": "\"x\", \"y\" or a line of the sketch (c3)"},
+                "tolerance": number("How far the lines may lie from the true outline (mm; 0.05 when left out)"),
+                "both_sides": flag(true, "The outline on both sides of the axis"),
+                "construction": flag(false, "Construction lines")
+            },
+            "required": ["sketch", "body", "axis"],
+            "examples": [{"cmd": "sketch.spun_profile", "sketch": "F3", "body": "F2.b0", "axis": "x"}]
         }),
         "sketch.break" => json!({
             "description": "Break (crossings) or Split at Point (point): splits a curve into pieces that all stay, sharing their ends; a line's pieces collinear, an arc's equal; constraints and dimensions go to the piece they belong to. Result: made (the pieces, the curve first), notes.",

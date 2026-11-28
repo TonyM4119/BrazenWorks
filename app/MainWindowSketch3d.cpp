@@ -82,7 +82,8 @@ const QString kRootComponent = QStringLiteral("C0");
 bool editCommand(const QString& id) {
   return id == QStringLiteral("sketch.constraint.coincident") || id == QStringLiteral("sketch.constraint.tangent") ||
          id == QStringLiteral("sketch.constraint.equal") || id == QStringLiteral("sketch.constraint.fix") ||
-         id == QStringLiteral("sketch.constraint.midpoint") || id == QStringLiteral("sketch.dimension");
+         id == QStringLiteral("sketch.constraint.midpoint") || id == QStringLiteral("sketch.dimension") ||
+         id == QStringLiteral("sketch.include_3d"); // PureCAD
 }
 
 // Copy, Cut and Paste of a 3D sketch's geometry (mitcad#1661: the
@@ -705,6 +706,8 @@ bool MainWindow::runSketch3dEdit(const QString& id) {
     m_sketch3d->applyRelation(sketch::Relation3::Equal);
   } else if (id == QStringLiteral("sketch.constraint.midpoint")) {
     m_sketch3d->applyRelation(sketch::Relation3::Midpoint);
+  } else if (id == QStringLiteral("sketch.include_3d")) {
+    m_sketch3d->startInclude(); // PureCAD
   }
   return true;
 }

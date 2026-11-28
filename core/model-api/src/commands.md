@@ -43727,3 +43727,20 @@ planes, faces or inside sketch profiles:
 `set_analysis_visible` takes `alone` (default true): shown with `"alone":
 false`, the analysis is shown beside the others instead of hiding them
 (Preferences › Graphics › Single surface analysis off).
+
+## PureCAD: Spun Profile and Include 3D Geometry
+
+`sketch.spun_profile` (`sketch`, `body`, `axis`: `"x"`, `"y"` or a line
+of the sketch; `tolerance` mm, 0.05; `both_sides`, default true;
+`construction`): the outline the body sweeps when spun about the axis,
+as it shows in the sketch's plane, added as closed chains of lines (one
+undo step `Spun Profile in <sketch>`). The body's surface is meshed and
+mapped to the distance along the axis and from it; the region is traced
+and thinned to the tolerance. Exact to the tolerance for a body round
+about the axis; for any other its outermost reach (and innermost, where
+it has a bore). The lines are the outline as it is now, not linked.
+Result: the editing commands' fields, `made` (the lines), `loops`.
+
+Include 3D Geometry in the app is `sketch3d.include` in a 3D sketch (each
+edge or curve clicked a linked reference curve); in a 2D sketch it is
+`sketch.project`.

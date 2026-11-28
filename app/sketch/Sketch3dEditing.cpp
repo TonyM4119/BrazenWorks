@@ -394,6 +394,19 @@ void Sketch3dController::startAttach() {
   emit changed();
 }
 
+void Sketch3dController::startInclude() {
+  stopTool();
+  cancelDrag();
+  m_sourcePick = SourcePick::Include;
+  m_sourcePickItem.clear();
+  m_sourceSnapped = false;
+  setEditNotice(tr("Include 3D Geometry: click body edges or curves of other sketches to bring them in as linked "
+                   "3D references; Esc ends."));
+  toolLog(QStringLiteral("3D sketch include: pick sources"));
+  emit toolChanged(); // the pick filter takes sources
+  emit changed();
+}
+
 void Sketch3dController::startReplace(const QString& record) {
   const Sketch3dReference* reference = m_model.reference(record);
   if (reference == nullptr) {
@@ -504,6 +517,10 @@ void Sketch3dController::updateSourcePick() {
     curves = kind == QStringLiteral("curve");
     faces = kind == QStringLiteral("face");
     points = !curves && !faces;
+  } else if (m_sourcePick == SourcePick::Include) {
+    // Curves only: edges, other sketches' curves, Intersection Curves.
+    points = false;
+    faces = false;
   } else if (m_sourcePick == SourcePick::Plane) {
     // A relation's plane (mitcad#1661): faces under the pointer; a
     // construction plane or another sketch is taken from the view's pick
@@ -543,6 +560,16 @@ void Sketch3dController::takeSource() {
   }
   const SnapTarget source = m_sourceSnap;
   const QString item = m_sourcePickItem;
+  if (m_sourcePick == SourcePick::Include) {
+    // One more linked reference curve; the pick goes on for the next.
+    const QJsonObject cmd{{QStringLiteral("cmd"), QStringLiteral("sketch3d.include")},
+                          {QStringLiteral("sketch"), m_uid},
+                          {QStringLiteral("source"), source.source}};
+    runEdit({cmd}, QStringLiteral("Include in %1").arg(m_model.name),
+            QStringLiteral("include: %1").arg(snapDetail(source)));
+    m_sourceSnapped = false;
+    return;
+  }
   const bool attach = m_sourcePick == SourcePick::Attach;
   QJsonObject cmd{{QStringLiteral("cmd"), attach ? QStringLiteral("sketch3d.attach")
                                                  : QStringLiteral("sketch3d.replace_reference")},

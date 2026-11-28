@@ -156,3 +156,73 @@ fn wrong_knots_are_refused_in_words() {
         assert!(error.contains(word), "{error}");
     }
 }
+
+#[test]
+fn a_spun_profile_outlines_a_box_spun_about_the_x_axis() {
+    let mut d = new_sketch();
+    // A box 40 long along x, 10 by 10 across about the x axis.
+    let added = command(
+        &mut d,
+        json!({"cmd": "add_feature", "def": {"type": "box", "plane": "xy", "corner": [0.0, -5.0],
+               "length": 40, "width": 10, "height": 10, "operation": "new_body"}}),
+    );
+    let body = format!("{}.b0", added["uid"].as_str().unwrap());
+    // The box sits on z = 0: spun about the x axis it reaches from 0 to
+    // its far corner sqrt(5² + 10²).
+    let result = command(
+        &mut d,
+        json!({"cmd": "sketch.spun_profile", "sketch": "F1", "body": body, "axis": "x",
+               "tolerance": 0.05, "both_sides": false}),
+    );
+    assert_eq!(result["loops"], json!(1), "{result}");
+    assert!(result["made"].as_array().unwrap().len() >= 4, "{result}");
+    let s = sketch(&d);
+    let ys: Vec<f64> = s["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["type"] == "point")
+        .map(|e| e["at"][1].as_f64().unwrap())
+        .collect();
+    let top = ys.iter().cloned().fold(f64::MIN, f64::max);
+    assert!((top - 125f64.sqrt()).abs() < 0.1, "{top}");
+    assert!(ys.iter().all(|y| *y > -1e-9), "one side only: {ys:?}");
+    let error = rejected(
+        &mut d,
+        json!({"cmd": "sketch.spun_profile", "sketch": "F1", "body": body, "axis": "c999"}),
+    );
+    assert!(error.contains("no line"), "{error}");
+}
+
+#[test]
+fn a_body_on_the_axis_spun_both_sides_is_one_outline() {
+    let mut d = new_sketch();
+    // A box 40 long along x, from -5 to 5 across in y and z.
+    let added = command(
+        &mut d,
+        json!({"cmd": "add_feature", "def": {"type": "box", "plane": "xy", "corner": [0.0, -5.0],
+               "length": 40, "width": 10, "height": 10, "operation": "new_body"}}),
+    );
+    let body = format!("{}.b0", added["uid"].as_str().unwrap());
+    command(&mut d, json!({"cmd": "add_feature", "def": {"type": "move", "bodies": [body],
+        "transform": {"type": "translate_xyz", "x": 0, "y": 0, "z": -5}}}));
+    let result = command(
+        &mut d,
+        json!({"cmd": "sketch.spun_profile", "sketch": "F1", "body": body, "axis": "x"}),
+    );
+    assert_eq!(result["loops"], json!(1), "{result}");
+    // No line lies along the axis.
+    let s = sketch(&d);
+    let points: std::collections::HashMap<String, [f64; 2]> = s["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["type"] == "point")
+        .map(|e| (e["id"].as_str().unwrap().to_owned(), [e["at"][0].as_f64().unwrap(), e["at"][1].as_f64().unwrap()]))
+        .collect();
+    for e in s["entities"].as_array().unwrap().iter().filter(|e| e["type"] == "line") {
+        let a = points[e["start"].as_str().unwrap()];
+        let b = points[e["end"].as_str().unwrap()];
+        assert!(!(a[1].abs() < 1e-9 && b[1].abs() < 1e-9), "a line along the axis: {e}");
+    }
+}

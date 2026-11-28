@@ -579,6 +579,52 @@ void addProject(CommandRegistry& registry, SketchController& c) {
   registry.add(def);
 }
 
+// PureCAD: SolidCraft's Spun Profile: the outline a body sweeps spun about a
+// line or axis of the sketch, as lines in the sketch (`sketch.spun_profile`),
+// on both sides of the axis or one; as the body is now (not linked).
+void addSpunProfile(CommandRegistry& registry, SketchController& c) {
+  CommandDef def = sketchCommand("sketch.spun_profile", QObject::tr("Spun Profile"), "revolve",
+                                 CommandDef::Kind::Feature);
+  def.sketchCommand = true;
+  def.tooltip = QObject::tr("The outline a body sweeps when spun about an axis in the sketch plane");
+  def.keywords = {QStringLiteral("turned"), QStringLiteral("lathe"), QStringLiteral("silhouette"),
+                  QStringLiteral("revolve"), QStringLiteral("outline")};
+  def.inputs = {
+      selectionInput(QStringLiteral("body"), QObject::tr("Body"), SelectKind::Body, 1, 1)
+          .withTooltip(QObject::tr("The body to spin")),
+      lineOrAxisInput(QStringLiteral("axis"), QObject::tr("Axis"), 1, c)
+          .withTooltip(QObject::tr("A line or axis of the sketch the body spins about")),
+      valueInput(QStringLiteral("tolerance"), QObject::tr("Tolerance"), ValueKind::Length, QStringLiteral("0.05 mm"))
+          .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("How far the lines may lie from the true outline")),
+      checkInput(QStringLiteral("both_sides"), QObject::tr("Both Sides"), true)
+          .withTooltip(QObject::tr("The outline on both sides of the axis; off, on the left of it")),
+      checkInput(QStringLiteral("construction"), QObject::tr("Construction"), false),
+  };
+  def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
+    const Selection& body = s.items(QStringLiteral("body"));
+    const Selection& axis = s.items(QStringLiteral("axis"));
+    if (body.isEmpty()) {
+      return Built::asking(QObject::tr("Pick the body to spin."), QStringLiteral("body"));
+    }
+    if (axis.isEmpty()) {
+      return Built::asking(QObject::tr("Pick a line or axis of the sketch to spin about."), QStringLiteral("axis"));
+    }
+    QJsonObject cmd = base(c, "sketch.spun_profile");
+    cmd.insert(QStringLiteral("body"), body.first().owner);
+    const QString axisName = c.model().axisOf(axis.first().name);
+    cmd.insert(QStringLiteral("axis"), axisName.isEmpty() ? axis.first().name : axisName);
+    cmd.insert(QStringLiteral("tolerance"), s.value(QStringLiteral("tolerance")));
+    cmd.insert(QStringLiteral("both_sides"), s.checked(QStringLiteral("both_sides")));
+    cmd.insert(QStringLiteral("construction"), s.checked(QStringLiteral("construction")));
+    return Built::of(cmd);
+  };
+  def.describe = [](const CommandState& s, const CommandContext&) {
+    return QStringLiteral("Spun profile of %1").arg(s.items(QStringLiteral("body")).value(0).owner);
+  };
+  registry.add(def);
+}
+
 // Intersect (mitcad#736): where the sketch's plane cuts the picked faces and
 // whole bodies (section curves), and the points where it crosses the picked
 // edges: `sketch.project` with `section`, a body without a `source`. Linked
@@ -2689,6 +2735,19 @@ void registerSketchCommands(CommandRegistry& registry, SketchController& c) {
        QObject::tr("Joins two lines that continue each other into one line")});
   add({"sketch.transform", QObject::tr("Transform"), "move", [&c] { c.startTool(sketch::transformTool(c)); },
        QKeySequence(Qt::Key_G), QObject::tr("Moves, turns and scales the selected geometry in one step")});
+  addSpunProfile(registry, c);
+  // PureCAD: Include 3D Geometry. A 3D sketch takes it (MainWindow's
+  // runSketch3dEdit: linked reference curves); a 2D sketch is flat, so there
+  // it is Project, which follows the edges onto the plane.
+  add({"sketch.include_3d", QObject::tr("Include 3D Geometry"), "project",
+       [&c] {
+         c.hint(QObject::tr("A 2D sketch is flat: 3D geometry comes in projected onto its plane. Use a 3D sketch "
+                            "to include edges as 3D curves."));
+         c.host().trigger(QStringLiteral("sketch.project"));
+       },
+       none, QObject::tr("Body edges and other sketches' curves as linked references: 3D curves in a 3D sketch, "
+                         "projected in a 2D one")},
+      CommandDef::Kind::Action);
   add({"sketch.insert_airfoil", QObject::tr("Insert Airfoil"), "spline-fit",
        [&c] { c.startTool(sketch::airfoilTool(c)); }, none,
        QObject::tr("A NACA four-digit airfoil section of a typed chord, its leading edge where you click")});
