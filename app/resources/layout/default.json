@@ -994,6 +994,8 @@
               "entries": [
                 {"command": "sketch.line", "button": true},
                 "sketch.line_midpoint",
+                "sketch.construction_line",
+                "sketch.construction_ray",
                 "sketch.point"
               ]
             },

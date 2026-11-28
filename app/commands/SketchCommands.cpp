@@ -2559,6 +2559,24 @@ void registerSketchCommands(CommandRegistry& registry, SketchController& c) {
   // QR codes (mitcad#473).
   addQrCode(registry, c);
   addEditCode(registry, c);
+  // PureCAD: Preferences › Sketch › Extended construction line tools (on by
+  // default): Construction Line and Construction Ray; Classic construction
+  // line tools leaves them out, Construction alone as before.
+  for (const bool ray : {false, true}) {
+    CommandDef line = sketchCommand(ray ? "sketch.construction_ray" : "sketch.construction_line",
+                                    ray ? QObject::tr("Construction Ray") : QObject::tr("Construction Line"),
+                                    "construction", CommandDef::Kind::Tool);
+    line.tooltip = ray ? QObject::tr("A construction line from a point through another, reaching far past it")
+                       : QObject::tr("A construction line through two points, reaching far past both");
+    line.run = [&c, ray] { c.startTool(sketch::constructionLineTool(c, ray)); };
+    line.enabled = [] {
+      const QSettings store;
+      return store.value(QStringLiteral("sketchPrefs/extendedConstructionLines"), true).toBool() &&
+             !store.value(QStringLiteral("sketchPrefs/classicConstructionLines"), false).toBool();
+    };
+    c.setToolIcon(line.name, line.icon);
+    registry.add(line);
+  }
   add({"sketch.construction", QObject::tr("Construction"), "construction",
        [&c] { c.toggleConstruction(); }, QKeySequence(Qt::Key_X),
        QObject::tr("Turns the selected curves into construction geometry and back; with nothing selected, "

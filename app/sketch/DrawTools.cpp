@@ -1073,6 +1073,71 @@ protected:
 // a midpoint constraint (`sketch.add_line` with `midpoint`). Length and
 // Angle fields as the Line tool's first line has; horizontal, vertical and
 // the snapped points held as the Line tool holds them.
+// PureCAD: Preferences › Sketch › Extended construction line tools: a
+// construction line through two points reaching far past them both ways
+// (Construction Line), or from the first point through the second
+// (Construction Ray); always construction geometry.
+class ConstructionLineTool : public StepTool {
+public:
+  ConstructionLineTool(SketchController& c, bool ray) : StepTool(c), m_ray(ray) {}
+
+  QString name() const override {
+    return m_ray ? QObject::tr("Construction Ray") : QObject::tr("Construction Line");
+  }
+
+  void paint(ToolPreview& preview) const override {
+    if (clicked() == 0) return;
+    const auto [a, b] = ends(click(0), cursor());
+    if (dist(a, b) <= 0.0) return;
+    preview.line(a, b, ToolPreview::Style::Guide);
+    preview.points = {click(0)};
+  }
+
+protected:
+  int clicks() const override { return 2; }
+
+  QString prompt(int clicked) const override {
+    return clicked == 0 ? (m_ray ? QObject::tr("Construction Ray: click where it starts.")
+                                 : QObject::tr("Construction Line: click a point it passes through."))
+                        : QObject::tr("Click a second point for its direction.");
+  }
+
+  QVector<FieldSpec> fields(int) const override { return {}; }
+
+  void commit() override {
+    const V2 from = click(0);
+    const V2 through = click(1);
+    if (dist(from, through) <= 1e-9) return;
+    const auto [a, b] = ends(from, through);
+    SketchOp op(m_c);
+    QJsonObject cmd = op.command(QStringLiteral("sketch.add_line"));
+    cmd.insert(QStringLiteral("mode"), QStringLiteral("midpoint"));
+    Snap middle;
+    middle.at = (a + b) / 2.0;
+    Snap end;
+    end.at = b;
+    cmd.insert(QStringLiteral("center"), m_ray ? op.pointInput(middle) : op.pointInput(snapOf(0)));
+    cmd.insert(QStringLiteral("end"), op.pointInput(end));
+    cmd.insert(QStringLiteral("construction"), true);
+    QJsonObject result;
+    if (!op.run(cmd, &result)) {
+      refuse(m_c, op, name());
+      return;
+    }
+    op.commit();
+  }
+
+private:
+  // A far reach: a hundred times the view's width, at least 10 m.
+  std::pair<V2, V2> ends(const V2& from, const V2& through) const {
+    const V2 d = unit(through - from);
+    const double reach = std::max(10000.0, 100.0 * m_c.pixel() * 2000.0);
+    return m_ray ? std::pair<V2, V2>{from, from + d * reach} : std::pair<V2, V2>{from - d * reach, from + d * reach};
+  }
+
+  bool m_ray = false;
+};
+
 class MidpointLineTool : public StepTool {
 public:
   using StepTool::StepTool;
@@ -2005,7 +2070,16 @@ public:
       const V2 c = click(0);
       const double before = angleOf(m_snap.at - c);
       const double now = angleOf(snap.at - c);
-      m_sweep += std::remainder(now - before, kTwoPi);
+      if (QSettings().value(QStringLiteral("sketchPrefs/centerArcFollowsCursor"), true).toBool()) {
+        m_sweep += std::remainder(now - before, kTwoPi);
+      } else {
+        // PureCAD: Preferences › Sketch › Center-point arc follows the
+        // cursor off: always counter-clockwise from the start to the pointer.
+        const double start = angleOf(click(1) - c);
+        double turn = std::remainder(now - start, kTwoPi);
+        if (turn < 0.0) turn += kTwoPi;
+        m_sweep = turn;
+      }
     }
     StepTool::move(snap);
   }
@@ -3521,6 +3595,9 @@ private:
 std::unique_ptr<SketchTool> lineTool(SketchController& c) { return std::make_unique<LineTool>(c); }
 
 std::unique_ptr<SketchTool> midpointLineTool(SketchController& c) { return std::make_unique<MidpointLineTool>(c); }
+std::unique_ptr<SketchTool> constructionLineTool(SketchController& c, bool ray) {
+  return std::make_unique<ConstructionLineTool>(c, ray);
+}
 
 std::unique_ptr<SketchTool> rectangleTool(SketchController& c, const QString& mode) {
   return std::make_unique<RectangleTool>(c, mode);
