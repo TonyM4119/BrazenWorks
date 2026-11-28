@@ -7406,6 +7406,33 @@ QStringList regionCurves(const QString& key) {
 } // namespace
 
 void MainWindow::onPicked(const Selection& items, Qt::KeyboardModifiers modifiers, bool window, quint64 click) {
+  // PureCAD: Preferences › Sketch › Select 3D sketch curve points: a click on
+  // a 3D sketch's curve within 10 px of one of its defining points picks
+  // that point.
+  if (!window && items.size() == 1 && m_sketch3d != nullptr && m_sketch3d->isActive() &&
+      items.first().kind == SelectKind::SketchCurve && items.first().owner == m_sketch3d->uid() &&
+      QSettings().value(QStringLiteral("sketchPrefs/sketch3dCurvePoints"), false).toBool()) {
+    const sketch::Sketch3dModel& model = m_sketch3d->model();
+    const QPointF pointer = m_viewer->mapFromGlobal(QCursor::pos());
+    QString nearest;
+    double best = 10.0;
+    for (const sketch::Sketch3dCurve& curve : model.curves) {
+      if (curve.id != items.first().name) continue;
+      for (const sketch::Sketch3dPoint& point : model.points) {
+        if (!curve.points.contains(point.id) || !point.hasPosition) continue;
+        const QPointF at = m_viewer->toWidgetF(gp_Pnt(point.position[0], point.position[1], point.position[2]));
+        const double d = QLineF(at, pointer).length();
+        if (d < best) {
+          best = d;
+          nearest = point.id;
+        }
+      }
+    }
+    if (!nearest.isEmpty()) {
+      onPicked({SelectionItem{SelectKind::SketchPoint, items.first().owner, nearest, QString()}}, modifiers, window, click);
+      return;
+    }
+  }
   // PureCAD: Preferences › Sketch › A click inside a profile picks the
   // shapes around it, not the profile.
   if (m_mode == Mode::Sketch && !m_session && !window && items.size() == 1 &&
