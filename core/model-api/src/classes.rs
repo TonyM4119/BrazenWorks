@@ -522,6 +522,7 @@ const COMMANDS: &[(&str, ApiClass)] = &[
     ("add_glue_flap", Model),
     // Auto Constrain of a sketch (mitcad#2019).
     ("sketch.auto_constrain", Model),
+    ("sketch.spun_profile", Model), // PureCAD
     // Break and Split at Point of a sketch curve (mitcad#2108).
     ("sketch.break", Model),
     // Mesh sections into sketches (mitcad#1871).

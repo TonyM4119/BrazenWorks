@@ -207,6 +207,8 @@ mod sheet_process;
 // Auto Constrain: a sketch's relations, then dimensions for what is left
 // free (mitcad#2019).
 mod sketch_auto_constrain;
+// PureCAD: Spun Profile.
+mod sketch_spun_profile;
 // Mesh tools for reverse engineering: mesh_section and mesh_stats
 // (mitcad#1871).
 mod mesh_tools;

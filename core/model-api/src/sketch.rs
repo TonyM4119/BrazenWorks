@@ -784,6 +784,20 @@ named_enum! {
             sketch: FeatureUid,
             instance: ConstraintUid,
         },
+        /// PureCAD: SolidCraft's Spun Profile (`sketch_spun_profile.rs`).
+        "sketch.spun_profile" => SpunProfile {
+            sketch: FeatureUid,
+            body: BodyUid,
+            /// "x", "y" or a line of the sketch.
+            axis: String,
+            /// mm; 0.05 when left out.
+            #[serde(default)]
+            tolerance: Option<f64>,
+            #[serde(default = "yes")]
+            both_sides: bool,
+            #[serde(default)]
+            construction: bool,
+        },
         "sketch.auto_constrain" => AutoConstrain {
             sketch: FeatureUid,
             /// The curves and points to constrain; the whole sketch when
@@ -2171,6 +2185,22 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
             SketchCommand::RedefinePlane(command) => {
                 super::sketch_plane::SketchPlaneOps::redefine_plane_command(self, command)?
             }
+            SketchCommand::SpunProfile {
+                sketch,
+                body,
+                axis,
+                tolerance,
+                both_sides,
+                construction,
+            } => super::sketch_spun_profile::spun_profile(
+                self,
+                sketch,
+                body,
+                &axis,
+                tolerance,
+                both_sides,
+                construction,
+            )?,
             SketchCommand::AutoConstrain {
                 sketch,
                 entities,
@@ -3570,6 +3600,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
             | C::InsertBlock { .. }
             | C::ExplodeBlock { .. }
             | C::AutoConstrain { .. }
+            | C::SpunProfile { .. }
             | C::RedefinePlane(_)
             | C::ExplodeText { .. }
             | C::ImportPoints { .. } => {
@@ -4775,6 +4806,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                 | C::InsertBlock { .. }
                 | C::ExplodeBlock { .. }
                 | C::AutoConstrain { .. }
+            | C::SpunProfile { .. }
                 | C::RedefinePlane(_)
                 | C::ExplodeText { .. }
                 | C::ImportPoints { .. } => {

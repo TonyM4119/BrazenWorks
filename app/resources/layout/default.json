@@ -1077,7 +1077,9 @@
                 "solid.intersection_curve",
                 "solid.isoparametric_curve",
                 "solid.project_to_surface",
-                "solid.mesh_section"
+                "solid.mesh_section",
+                "sketch.include_3d",
+                "sketch.spun_profile"
               ]
             },
             {"command": "sketch.dimension", "button": true}
