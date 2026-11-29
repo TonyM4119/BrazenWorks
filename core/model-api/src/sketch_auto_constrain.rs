@@ -24,6 +24,7 @@ pub(super) fn options(
     dimensions: bool,
     length_tolerance: Option<f64>,
     angle_tolerance: Option<f64>,
+    datum: Option<Ref>,
 ) -> Result<AutoConstrainOptions, ApiError> {
     if !relations && !dimensions {
         return Err(ApiError(
@@ -42,7 +43,13 @@ pub(super) fn options(
             "the angle tolerance must be greater than zero and less than 45 degrees".to_owned(),
         ));
     }
+    let datum = match datum {
+        None => None,
+        Some(Ref::Point(id)) => Some(id),
+        Some(_) => return Err(ApiError("the datum must be a sketch point".to_owned())),
+    };
     Ok(AutoConstrainOptions {
+        datum,
         length_tolerance: length,
         angle_tolerance: angle.to_radians(),
         relations,

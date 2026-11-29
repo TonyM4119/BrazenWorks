@@ -61,10 +61,12 @@ QString logOf(const QJsonObject& answer) {
       .arg(answer.value(QStringLiteral("dof")).toInt());
 }
 
-void addAutoConstrain(CommandRegistry& registry, SketchController& c) {
+// PureCAD: `fromDatum` makes SolidCraft's AutoConstrain from Datum: the
+// positions measured from a picked point rather than the origin.
+void addAutoConstrain(CommandRegistry& registry, SketchController& c, bool fromDatum = false) {
   CommandDef def;
-  def.id = QStringLiteral("sketch.auto_constrain");
-  def.name = QObject::tr("Auto Constrain");
+  def.id = fromDatum ? QStringLiteral("sketch.auto_constrain_datum") : QStringLiteral("sketch.auto_constrain");
+  def.name = fromDatum ? QObject::tr("AutoConstrain from Datum") : QObject::tr("Auto Constrain");
   def.icon = QStringLiteral("auto-constrain");
   def.kind = CommandDef::Kind::Feature;
   def.mode = CommandDef::Mode::Sketch;
@@ -94,6 +96,15 @@ void addAutoConstrain(CommandRegistry& registry, SketchController& c) {
           .withVisible(relationsOn)
           .withTooltip(QObject::tr("How far from level, square or parallel a direction may be")),
   };
+  if (fromDatum) {
+    def.tooltip = QObject::tr("Auto Constrain with the positions measured from a point you pick");
+    def.inputs.insert(1, selectionInput(QStringLiteral("datum"), QObject::tr("Datum Point"), SelectKind::SketchPoint, 1, 1)
+                             .withAccepts([&c](const SelectionItem& item) {
+                               return item.owner == c.uid() && c.model().point(item.name) != nullptr;
+                             })
+                             .withTooltip(QObject::tr("The point the positions are measured from; it is placed "
+                                                      "from the origin")));
+  }
   def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
     const bool relations = s.checked(QStringLiteral("relations"));
     const bool dimensions = s.checked(QStringLiteral("dimensions"));
@@ -110,6 +121,10 @@ void addAutoConstrain(CommandRegistry& registry, SketchController& c) {
     }
     if (!objects.isEmpty()) {
       cmd.insert(QStringLiteral("entities"), QJsonArray::fromStringList(objects));
+    }
+    const Selection& datum = s.items(QStringLiteral("datum"));
+    if (!datum.isEmpty()) {
+      cmd.insert(QStringLiteral("datum"), datum.first().name);
     }
     if (relations) {
       const double length = s.value(QStringLiteral("length_tolerance"));
@@ -153,6 +168,7 @@ void addAutoConstrain(CommandRegistry& registry, SketchController& c) {
 
 void registerAutoConstrainCommands(CommandRegistry& registry, sketch::SketchController& controller) {
   addAutoConstrain(registry, controller);
+  addAutoConstrain(registry, controller, true);
 }
 
 } // namespace mitcad

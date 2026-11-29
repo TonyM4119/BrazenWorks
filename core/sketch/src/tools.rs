@@ -939,6 +939,64 @@ impl SketchEdit<'_> {
         Ok(self.push(e))
     }
 
+    /// PureCAD: the knot vector of a spline by control points just made
+    /// (Control Point Spline with Knots): as many knots as control points
+    /// plus the degree plus one, never falling, clamped (the first and the
+    /// last `degree + 1` equal) and no inner knot repeated more than
+    /// `degree` times.
+    pub fn set_spline_knots(&mut self, id: EntityUid, knots: Vec<f64>) -> Result<(), String> {
+        let entity = self
+            .def
+            .entities
+            .iter_mut()
+            .find(|e| e.id == id)
+            .ok_or_else(|| "no such spline".to_owned())?;
+        let EntityKind::Spline {
+            degree,
+            control,
+            knots: own,
+            ..
+        } = &mut entity.kind
+        else {
+            return Err("only a spline by control points has knots".to_owned());
+        };
+        let p = *degree as usize;
+        let want = control.len() + p + 1;
+        if knots.len() != want {
+            return Err(format!(
+                "a degree {p} spline with {} control points needs {want} knots, got {}",
+                control.len(),
+                knots.len()
+            ));
+        }
+        if knots.iter().any(|k| !k.is_finite()) || knots.windows(2).any(|w| w[1] < w[0]) {
+            return Err("the knots must be numbers that never fall".to_owned());
+        }
+        let (first, last) = (knots[0], knots[want - 1]);
+        if last - first <= 0.0
+            || knots[..=p].iter().any(|k| *k != first)
+            || knots[want - p - 1..].iter().any(|k| *k != last)
+        {
+            return Err(format!(
+                "the first and the last {} knots must be equal (a clamped spline)",
+                p + 1
+            ));
+        }
+        let inner = &knots[p + 1..want - p - 1];
+        let mut run = 1;
+        for w in inner.windows(2) {
+            run = if w[0] == w[1] { run + 1 } else { 1 };
+            if run > p {
+                return Err(format!("an inner knot is repeated more than {p} times"));
+            }
+        }
+        if inner.iter().any(|k| *k == first || *k == last) {
+            return Err("an inner knot equals an end knot".to_owned());
+        }
+        *own = knots;
+        Ok(())
+    }
+
     /// A text; its glyph outlines bound profiles (see `text.rs`).
     pub fn text(&mut self, mut text: SketchText) -> Result<EntityUid, String> {
         if text.text.is_empty() {

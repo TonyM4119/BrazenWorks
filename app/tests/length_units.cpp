@@ -142,6 +142,15 @@ void shownTests() {
   CHECK(mitcad::plainDecimal(2.5, 3) == QStringLiteral("2.5"));
 }
 
+// PureCAD: a remembered length in the design's unit.
+void rememberedTests() {
+  CHECK(mitcad::rememberedLengthText(QStringLiteral("10 mm"), QStringLiteral("in")) == QStringLiteral("0.5 in"));
+  CHECK(mitcad::rememberedLengthText(QStringLiteral("1 in"), QStringLiteral("mm")) == QStringLiteral("25.4 mm"));
+  CHECK(mitcad::rememberedLengthText(QStringLiteral("0.75 in"), QStringLiteral("in")) == QStringLiteral("0.75 in"));
+  CHECK(mitcad::rememberedLengthText(QStringLiteral("d1 * 2"), QStringLiteral("in")) == QStringLiteral("d1 * 2"));
+  CHECK(mitcad::rememberedLengthText(QStringLiteral("2 cm"), QStringLiteral("mm")) == QStringLiteral("20 mm"));
+}
+
 } // namespace
 
 int lengthUnitsTests() {
@@ -149,6 +158,7 @@ int lengthUnitsTests() {
   niceTests();
   defaultTests();
   shownTests();
+  rememberedTests();
   return failures;
 }
 MITCAD_UNIT_TEST(lengthUnitsTests);

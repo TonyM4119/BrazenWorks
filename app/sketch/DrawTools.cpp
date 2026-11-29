@@ -13,6 +13,7 @@
 #include <QSettings>
 #include <QGuiApplication>
 #include <QObject>
+#include <QRegularExpression>
 #include <QtLogging>
 
 #include "LineArcs.hpp"
@@ -1117,9 +1118,13 @@ protected:
 // (Construction Ray); always construction geometry.
 class ConstructionLineTool : public StepTool {
 public:
-  ConstructionLineTool(SketchController& c, bool ray) : StepTool(c), m_ray(ray) {}
+  ConstructionLineTool(SketchController& c, bool ray, bool construction = true)
+      : StepTool(c), m_ray(ray), m_construction(construction) {}
 
   QString name() const override {
+    if (!m_construction) {
+      return QObject::tr("Infinite Line"); // PureCAD: SolidCraft's, a plain line
+    }
     return m_ray ? QObject::tr("Construction Ray") : QObject::tr("Construction Line");
   }
 
@@ -1136,7 +1141,7 @@ protected:
 
   QString prompt(int clicked) const override {
     return clicked == 0 ? (m_ray ? QObject::tr("Construction Ray: click where it starts.")
-                                 : QObject::tr("Construction Line: click a point it passes through."))
+                                 : QObject::tr("%1: click a point it passes through.").arg(name()))
                         : QObject::tr("Click a second point for its direction.");
   }
 
@@ -1156,7 +1161,7 @@ protected:
     end.at = b;
     cmd.insert(QStringLiteral("center"), m_ray ? op.pointInput(middle) : op.pointInput(snapOf(0)));
     cmd.insert(QStringLiteral("end"), op.pointInput(end));
-    cmd.insert(QStringLiteral("construction"), true);
+    cmd.insert(QStringLiteral("construction"), m_construction || m_c.construction());
     QJsonObject result;
     if (!op.run(cmd, &result)) {
       refuse(m_c, op, name());
@@ -1174,6 +1179,7 @@ private:
   }
 
   bool m_ray = false;
+  bool m_construction = true;
 };
 
 class MidpointLineTool : public StepTool {
@@ -3295,8 +3301,19 @@ private:
 class SplineTool : public SketchTool {
 public:
   SplineTool(SketchController& c, bool control) : SketchTool(c), m_control(control) {}
+  // PureCAD: a control point spline of this degree (SolidCraft's Degree 5),
+  // and with `knots` its inner knots typed after the points (Control Point
+  // Spline with Knots).
+  SplineTool(SketchController& c, int degree, bool knots)
+      : SketchTool(c), m_control(true), m_degree(degree), m_knots(knots) {}
 
   QString name() const override {
+    if (m_knots) {
+      return QObject::tr("Control Point Spline with Knots");
+    }
+    if (m_control && m_degree != 3) {
+      return QObject::tr("Control Point Spline (Degree %1)").arg(m_degree);
+    }
     return m_control ? QObject::tr("Control Point Spline") : QObject::tr("Fit Point Spline");
   }
 
@@ -3344,6 +3361,12 @@ public:
   }
 
   bool cancel() override {
+    if (m_askingKnots) {
+      m_askingKnots = false;
+      m_c.clearFields();
+      start();
+      return true;
+    }
     if (m_points.empty()) {
       return false;
     }
@@ -3371,7 +3394,7 @@ public:
       }
       if (m_control) {
         preview.add(points, Style::Guide);
-        preview.add(controlSplinePreview(points, 3));
+        preview.add(controlSplinePreview(points, std::min(m_degree, static_cast<int>(points.size()) - 1)));
       } else {
         preview.add(fitSplinePreview(points));
       }
@@ -3392,10 +3415,78 @@ private:
     return (!first.point.isEmpty() && snap.point == first.point) || dist(snap.at, first.at) <= 6.0 * m_c.pixel();
   }
 
+  // The degree a control point spline gets: its own, or the typed one with
+  // knots, never more than the points allow.
+  int degree() const {
+    int wanted = m_degree;
+    if (m_knots) {
+      wanted = static_cast<int>(m_c.fieldValue(QStringLiteral("degree")).value_or(m_degree));
+    }
+    return std::max(1, std::min(wanted, static_cast<int>(m_points.size()) - 1));
+  }
+
+  // The full clamped knot vector from the typed inner knots (between 0 and
+  // 1, any separator); none typed: uniform. Empty when the count is wrong.
+  QJsonArray knotVector(QString* why) const {
+    const int p = degree();
+    const int n = static_cast<int>(m_points.size());
+    const int inner = n - p - 1;
+    std::vector<double> typed;
+    const QString written = m_c.fieldText(QStringLiteral("knots"));
+    static const QRegularExpression separators(QStringLiteral("[,;\\s]+"));
+    for (const QString& part : written.split(separators, Qt::SkipEmptyParts)) {
+      bool ok = false;
+      const double value = part.toDouble(&ok);
+      if (!ok) {
+        *why = QObject::tr("\"%1\" is not a number").arg(part);
+        return {};
+      }
+      typed.push_back(value);
+    }
+    if (typed.empty()) {
+      for (int i = 1; i <= inner; ++i) {
+        typed.push_back(static_cast<double>(i) / (inner + 1));
+      }
+    }
+    if (static_cast<int>(typed.size()) != inner) {
+      *why = QObject::tr("%1 control points of degree %2 take %3 inner knots").arg(n).arg(p).arg(inner);
+      return {};
+    }
+    QJsonArray knots;
+    for (int i = 0; i <= p; ++i) knots.append(0.0);
+    for (const double k : typed) knots.append(k);
+    for (int i = 0; i <= p; ++i) knots.append(1.0);
+    return knots;
+  }
+
   void finish(bool closed) {
     if (m_points.size() < 2) {
       m_points.clear();
       return;
+    }
+    if (m_knots && !m_askingKnots) {
+      // The points are in: the degree and the inner knots next.
+      m_askingKnots = true;
+      m_c.setFields({{QStringLiteral("degree"), QObject::tr("Degree"), FieldSpec::Kind::Count, 1.0},
+                     {QStringLiteral("knots"), QObject::tr("Inner knots"), FieldSpec::Kind::Text}});
+      m_c.setLive(QStringLiteral("degree"), m_degree);
+      const int inner = static_cast<int>(m_points.size()) - degree() - 1;
+      m_c.hint(QObject::tr("%1: type the degree and %2 inner knots between 0 and 1 (none: uniform), then press "
+                           "Enter.")
+                   .arg(name())
+                   .arg(std::max(0, inner)));
+      return;
+    }
+    QJsonArray knots;
+    if (m_knots) {
+      QString why;
+      knots = knotVector(&why);
+      if (knots.isEmpty()) {
+        m_c.hint(QObject::tr("%1: %2.").arg(name(), why));
+        return;
+      }
+      m_askingKnots = false;
+      m_c.clearFields();
     }
     SketchOp op(m_c);
     QJsonObject cmd = op.command(QStringLiteral("sketch.spline"));
@@ -3405,7 +3496,10 @@ private:
     }
     cmd.insert(QStringLiteral("points"), points);
     if (m_control) {
-      cmd.insert(QStringLiteral("degree"), std::min(3, static_cast<int>(m_points.size()) - 1));
+      cmd.insert(QStringLiteral("degree"), degree());
+    }
+    if (!knots.isEmpty()) {
+      cmd.insert(QStringLiteral("knots"), knots);
     }
     if (closed) {
       cmd.insert(QStringLiteral("closed"), true);
@@ -3431,6 +3525,9 @@ private:
   }
 
   bool m_control;
+  int m_degree = 3;
+  bool m_knots = false;
+  bool m_askingKnots = false;
   std::vector<Snap> m_points;
   Snap m_snap;
   bool m_closing = false;
@@ -3679,8 +3776,12 @@ private:
 std::unique_ptr<SketchTool> lineTool(SketchController& c) { return std::make_unique<LineTool>(c); }
 
 std::unique_ptr<SketchTool> midpointLineTool(SketchController& c) { return std::make_unique<MidpointLineTool>(c); }
-std::unique_ptr<SketchTool> constructionLineTool(SketchController& c, bool ray) {
-  return std::make_unique<ConstructionLineTool>(c, ray);
+std::unique_ptr<SketchTool> constructionLineTool(SketchController& c, bool ray, bool construction) {
+  return std::make_unique<ConstructionLineTool>(c, ray, construction);
+}
+
+std::unique_ptr<SketchTool> degreeSplineTool(SketchController& c, int degree, bool knots) {
+  return std::make_unique<SplineTool>(c, degree, knots);
 }
 
 std::unique_ptr<SketchTool> rectangleTool(SketchController& c, const QString& mode) {

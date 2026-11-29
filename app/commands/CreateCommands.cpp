@@ -38,6 +38,7 @@ void registerCreateCommands(CommandRegistry& registry, const CommandContext& con
   registry.add(intersectionCurveCommand(context));
   registry.add(helixCurveCommand(context));
   registry.add(isoparametricCurveCommand(context));
+  registry.add(projectToSurfaceCommand(context)); // PureCAD: SolidCraft's
   // the Pattern submenu and Mirror, Envelope (mitcad#1276); the Machine
   // Elements submenu (Gear, Pulley) follows from
   // MainWindow::registerCommands.

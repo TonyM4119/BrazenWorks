@@ -152,6 +152,7 @@ qt_add_executable(mitcad
   commands/InspectCommands.cpp
   commands/JointCommands.cpp
   commands/ModifyCommands.cpp
+  commands/ArrangeCommands.cpp
   # Dragging components the joints move, animating joints (mitcad#55).
   MainWindowJoints.cpp
   # Motion studies and contact sets (mitcad#454).
@@ -196,6 +197,9 @@ qt_add_executable(mitcad
   sketch/SketchOverlay.cpp
   sketch/SketchOverlay.hpp
   sketch/SketchPalette.cpp
+  sketch/ConstructionTools.cpp
+  sketch/ParityTools.cpp
+  sketch/SketchReport.cpp
   sketch/SketchPalette.hpp
   sketch/SketchSnap.cpp
   sketch/SketchSnap.hpp

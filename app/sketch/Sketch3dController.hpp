@@ -394,8 +394,12 @@ public:
   // the selection its button had: a planar face, a construction plane, or
   // a point or curve of another sketch (its plane) clicked in the view, or
   // a plane of the sketch's frame from the palette (takeFramePlane).
-  enum class SourcePick { None, Attach, Replace, Plane };
+  enum class SourcePick { None, Attach, Replace, Plane, Include };
   void startAttach();
+  // PureCAD: Include 3D Geometry: each edge or curve of another sketch
+  // clicked comes in as a linked reference curve (`sketch3d.include`), until
+  // Esc.
+  void startInclude();
   void startReplace(const QString& record);
   void startPlanePick(Relation3 relation);
   // The frame plane square to axis 0 (YZ), 1 (ZX) or 2 (XY) for the

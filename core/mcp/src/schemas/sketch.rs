@@ -65,6 +65,7 @@ pub(super) const COMMANDS: &[&str] = &[
     "sketch.paste",
     "sketch.scale",
     "sketch.auto_constrain",
+    "sketch.spun_profile",
     "sketch.break",
     "sketch.blend_curve",
     "sketch.insert_block",
@@ -437,6 +438,7 @@ fn planar(name: &str) -> Option<Value> {
                 "points": {"type": "array", "minItems": 2, "items": point("A point"), "description": "Its points in order"},
                 "degree": {"type": "integer", "minimum": 1, "description": "A B-spline by these control points; left out: a cubic through them"},
                 "closed": flag(false, "Fit points only: closed and smooth through the first point"),
+                "knots": {"type": "array", "items": {"type": "number"}, "description": "With degree: the full clamped knot vector (control points + degree + 1 knots, never falling); left out: uniform"},
                 "construction": flag(false, "A construction spline")
             },
             "required": ["sketch", "points"],
@@ -904,11 +906,25 @@ fn planar(name: &str) -> Option<Value> {
                 "relations": flag(true, "Phase 1: the relations the geometry has"),
                 "dimensions": flag(true, "Phase 2: dimensions for the degrees of freedom left"),
                 "length_tolerance": number("How far apart two places may be and still count as one, and how far a point may move (mm; 0.01 when left out)"),
-                "angle_tolerance": number("How far from level, square or parallel a direction may be (degrees, less than 45; 0.5 when left out)")
+                "angle_tolerance": number("How far from level, square or parallel a direction may be (degrees, less than 45; 0.5 when left out)"),
+                "datum": {"type": "string", "description": "A sketch point (p4) the positions are measured from instead of the origin"}
             },
             "required": ["sketch"],
             "examples": [{"cmd": "sketch.auto_constrain", "sketch": "F1"},
                          {"cmd": "sketch.auto_constrain", "sketch": "F1", "entities": ["c3", "c4"], "dimensions": false, "length_tolerance": 0.05}]
+        }),
+        "sketch.spun_profile" => json!({
+            "description": "Spun Profile: the outline a body sweeps spun about an axis in the sketch's plane, added as lines (as the body is now, not linked). Result: the editing commands' fields, made (the lines), loops.",
+            "properties": {
+                "sketch": sketch(),
+                "body": {"type": "string", "description": "The body (F2.b0)"},
+                "axis": {"type": "string", "description": "\"x\", \"y\" or a line of the sketch (c3)"},
+                "tolerance": number("How far the lines may lie from the true outline (mm; 0.05 when left out)"),
+                "both_sides": flag(true, "The outline on both sides of the axis"),
+                "construction": flag(false, "Construction lines")
+            },
+            "required": ["sketch", "body", "axis"],
+            "examples": [{"cmd": "sketch.spun_profile", "sketch": "F3", "body": "F2.b0", "axis": "x"}]
         }),
         "sketch.break" => json!({
             "description": "Break (crossings) or Split at Point (point): splits a curve into pieces that all stay, sharing their ends; a line's pieces collinear, an arc's equal; constraints and dimensions go to the piece they belong to. Result: made (the pieces, the curve first), notes.",

@@ -37,6 +37,13 @@ double niceLength(double millimetres, const QString& unit);
 // a number in another unit ("1 in"), a bare 0.
 QString defaultLengthText(const QString& text, const QString& unit);
 
+// PureCAD: a remembered length (a panel's last value, RememberedValues) in
+// the design's unit: a plain number in mm as defaultLengthText gives it,
+// a plain number in another unit not the design's exactly (1 in is 25.4
+// mm); unchanged: the design's own unit, an expression, a unit not in the
+// table.
+QString rememberedLengthText(const QString& text, const QString& unit);
+
 // A length, an area and a volume in mm, mm² and mm³ as Measure and the
 // Browser show them in the design's unit: "12.7 mm", "0.5 in", "2 in²",
 // "1 in³". The decimals follow the unit's size: 3 for mm, 4 for cm and in,

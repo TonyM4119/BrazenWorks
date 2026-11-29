@@ -169,3 +169,5 @@ mod sketch_tangent_far_2451_tests;
 // Placed dimension values move with geometry a selection drag or
 // Move/Copy translates together (mitcad#2580).
 mod sketch_dimension_text_move_2580_tests;
+// PureCAD: AutoConstrain from Datum and Control Point Spline with Knots.
+mod sketch_purecad_parity_tests;

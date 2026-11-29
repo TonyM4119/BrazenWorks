@@ -45,7 +45,7 @@
             "-",
             {
               "submenu": "Curves",
-              "entries": ["solid.helix", "solid.intersection_curve", "solid.helix_curve", "solid.isoparametric_curve"]
+              "entries": ["solid.helix", "solid.intersection_curve", "solid.helix_curve", "solid.isoparametric_curve", "solid.project_to_surface"]
             },
             "-",
             "solid.plastic",
@@ -99,6 +99,7 @@
             },
             "-",
             "solid.align",
+            "solid.arrange",
             "-",
             {"submenu": "Joinery", "entries": ["solid.dogbone", "solid.mortise_tenon"]},
             "-",
@@ -996,7 +997,22 @@
                 "sketch.line_midpoint",
                 "sketch.construction_line",
                 "sketch.construction_ray",
+                "sketch.infinite_line",
                 "sketch.point"
+              ]
+            },
+            {
+              "submenu": "Construction Lines",
+              "entries": [
+                "sketch.construction_horizontal",
+                "sketch.construction_vertical",
+                "sketch.construction_angle",
+                "sketch.construction_parallel",
+                "sketch.construction_perpendicular",
+                "sketch.construction_tangent_from",
+                "sketch.construction_tangent_at",
+                "sketch.construction_common_tangent",
+                "sketch.construction_bisector"
               ]
             },
             {
@@ -1005,6 +1021,7 @@
                 {"command": "sketch.rectangle", "button": true},
                 "sketch.rectangle_3pt",
                 "sketch.rectangle_center",
+                "sketch.rectangle_edge_center",
                 "sketch.rectangle_rounded",
                 "sketch.rectangle_rounded_center"
               ]
@@ -1037,6 +1054,9 @@
                 "sketch.slot_arc_center",
                 "sketch.spline",
                 "sketch.spline_control",
+                "sketch.spline_degree5",
+                "sketch.spline_knots",
+                "sketch.fit_spline",
                 "sketch.equation_curve"
               ]
             },
@@ -1053,7 +1073,13 @@
                 "sketch.intersect",
                 "sketch.clean_up_projections",
                 "sketch.clean_up_stale_projections",
-                "sketch.project_again"
+                "sketch.project_again",
+                "solid.intersection_curve",
+                "solid.isoparametric_curve",
+                "solid.project_to_surface",
+                "solid.mesh_section",
+                "sketch.include_3d",
+                "sketch.spun_profile"
               ]
             },
             {"command": "sketch.dimension", "button": true}
@@ -1065,13 +1091,19 @@
             {"command": "sketch.fillet", "button": true},
             "sketch.blend_curve",
             "sketch.chamfer",
+            "sketch.chamfer_equal",
+            "sketch.chamfer_two_distances",
+            "sketch.chamfer_distance_angle",
             {"command": "sketch.trim", "button": true},
             {"command": "sketch.extend", "button": true},
             "sketch.extend_to_meet",
             "sketch.break",
             "sketch.split",
+            "sketch.divide_curve",
+            "sketch.merge_lines",
             {"command": "sketch.offset", "button": true},
             "sketch.move",
+            "sketch.transform",
             "sketch.scale",
             "sketch.construction",
             "sketch.centerline",
@@ -1101,6 +1133,10 @@
             {"command": "sketch.constraint.symmetric", "button": true},
             "sketch.constraint.smooth",
             "sketch.equal_spacing",
+            "sketch.constraint.polygon",
+            "-",
+            "sketch.auto_constrain_datum",
+            "sketch.constrainer",
             "sketch.show_unconstrained"
           ]
         },
@@ -1116,7 +1152,8 @@
           "group": "INSPECT",
           "entries": [
             {"command": "inspect.measure", "button": true, "repeat": true},
-            {"command": "inspect.curvature_comb", "button": true, "repeat": true}
+            {"command": "inspect.curvature_comb", "button": true, "repeat": true},
+            "sketch.report"
           ]
         },
         {
@@ -1124,7 +1161,9 @@
           "entries": [
             {"command": "sketch.insert_dxf", "button": true},
             {"command": "sketch.insert_svg", "button": true},
-            {"command": "sketch.insert_points", "button": true}
+            {"command": "sketch.insert_points", "button": true},
+            "sketch.insert_airfoil",
+            "insert.image_reference"
           ]
         },
         {

@@ -215,6 +215,10 @@ named_enum! {
             /// A closed fit point spline (mitcad#783).
             #[serde(default)]
             closed: bool,
+            /// PureCAD: the full knot vector of a spline by control points
+            /// (with `degree`); left out, the clamped uniform one.
+            #[serde(default)]
+            knots: Option<Vec<f64>>,
             #[serde(default)]
             construction: bool,
         },
@@ -780,6 +784,20 @@ named_enum! {
             sketch: FeatureUid,
             instance: ConstraintUid,
         },
+        /// PureCAD: SolidCraft's Spun Profile (`sketch_spun_profile.rs`).
+        "sketch.spun_profile" => SpunProfile {
+            sketch: FeatureUid,
+            body: BodyUid,
+            /// "x", "y" or a line of the sketch.
+            axis: String,
+            /// mm; 0.05 when left out.
+            #[serde(default)]
+            tolerance: Option<f64>,
+            #[serde(default = "yes")]
+            both_sides: bool,
+            #[serde(default)]
+            construction: bool,
+        },
         "sketch.auto_constrain" => AutoConstrain {
             sketch: FeatureUid,
             /// The curves and points to constrain; the whole sketch when
@@ -796,6 +814,10 @@ named_enum! {
             /// Degrees.
             #[serde(default)]
             angle_tolerance: Option<f64>,
+            /// PureCAD (AutoConstrain from Datum): the point the positions
+            /// are measured from; the origin when left out.
+            #[serde(default)]
+            datum: Option<Ref>,
         },
         // Break and Split at Point (mitcad#2108, `modify/breaks.rs`): a
         // curve split into pieces that all stay.
@@ -2163,6 +2185,22 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
             SketchCommand::RedefinePlane(command) => {
                 super::sketch_plane::SketchPlaneOps::redefine_plane_command(self, command)?
             }
+            SketchCommand::SpunProfile {
+                sketch,
+                body,
+                axis,
+                tolerance,
+                both_sides,
+                construction,
+            } => super::sketch_spun_profile::spun_profile(
+                self,
+                sketch,
+                body,
+                &axis,
+                tolerance,
+                both_sides,
+                construction,
+            )?,
             SketchCommand::AutoConstrain {
                 sketch,
                 entities,
@@ -2170,6 +2208,7 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                 dimensions,
                 length_tolerance,
                 angle_tolerance,
+                datum,
             } => super::sketch_auto_constrain::auto_constrain(
                 self,
                 sketch,
@@ -2179,6 +2218,7 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                     dimensions,
                     length_tolerance,
                     angle_tolerance,
+                    datum,
                 )?,
             )?,
             command => self.edit_command(command)?,
@@ -3560,6 +3600,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
             | C::InsertBlock { .. }
             | C::ExplodeBlock { .. }
             | C::AutoConstrain { .. }
+            | C::SpunProfile { .. }
             | C::RedefinePlane(_)
             | C::ExplodeText { .. }
             | C::ImportPoints { .. } => {
@@ -3861,6 +3902,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     points,
                     degree,
                     closed,
+                    knots,
                     construction,
                     ..
                 } => {
@@ -3869,6 +3911,9 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                         read.push(drawn.read_at(edit, "points", Some(i), p)?);
                     }
                     let id = edit.spline(&read, degree, closed, construction)?;
+                    if let Some(knots) = knots {
+                        edit.set_spline_knots(id, knots)?;
+                    }
                     made_ref.push(Ref::Curve(id).to_string());
                 }
                 C::AddText {
@@ -4761,6 +4806,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                 | C::InsertBlock { .. }
                 | C::ExplodeBlock { .. }
                 | C::AutoConstrain { .. }
+            | C::SpunProfile { .. }
                 | C::RedefinePlane(_)
                 | C::ExplodeText { .. }
                 | C::ImportPoints { .. } => {

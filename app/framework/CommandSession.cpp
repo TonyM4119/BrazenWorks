@@ -366,13 +366,21 @@ void CommandSession::setDefaults(const InputDef& input, const QString& key) {
             return false;
           }
         });
+        QString openingText = opening.text;
+        if (opening.fromMemory && kind == ValueKind::Length) {
+          // PureCAD: a remembered plain length in another unit than the
+          // design's (10 mm remembered from a metric design, opened in one
+          // in inches) shows in the design's unit, as a default does: a
+          // value in mm as the unit's nice value, any other exactly.
+          openingText = rememberedLengthText(opening.text, m_host.lengthUnit());
+        }
         if (opening.fromMemory) {
-          qDebug().noquote() << QStringLiteral("Panel %1 %2: remembered %3").arg(m_def.name, input.id, opening.text);
+          qDebug().noquote() << QStringLiteral("Panel %1 %2: remembered %3").arg(m_def.name, input.id, openingText);
         } else if (!opening.remembered.isEmpty()) {
           qDebug().noquote() << QStringLiteral("Panel %1 %2: remembered %3 does not evaluate here, %4 instead")
                                     .arg(m_def.name, input.id, opening.remembered, initial);
         }
-        initial = opening.text;
+        initial = openingText;
       }
       if (!isEditing() && !input.printedFitFeature.isEmpty()) {
         for (const QJsonValue& value : m_host.queryArray(QStringLiteral("printed_fit_parameters"))) {

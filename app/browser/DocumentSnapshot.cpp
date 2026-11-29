@@ -866,6 +866,7 @@ QString featureIcon(const QString& type) {
       {QStringLiteral("coordinate_system"), QStringLiteral("coordinate-system")},
       {QStringLiteral("helix_curve"), QStringLiteral("helix")},
       {QStringLiteral("isoparametric_curve"), QStringLiteral("isoparametric-curve")},
+      {QStringLiteral("arrange"), QStringLiteral("cell-grid")}, // PureCAD
       {QStringLiteral("base"), QStringLiteral("base-feature")},
       {QStringLiteral("rectangular_pattern"), QStringLiteral("rectangular-pattern")},
       {QStringLiteral("circular_pattern"), QStringLiteral("circular-pattern")},

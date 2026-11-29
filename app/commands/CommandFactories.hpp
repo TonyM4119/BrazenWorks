@@ -32,6 +32,8 @@ CommandDef pipeCommand(const CommandContext& context);
 CommandDef helixCommand(const CommandContext& context);
 // Intersection Curve: a 3D curve from two sketches, a path (mitcad#1405).
 CommandDef intersectionCurveCommand(const CommandContext& context);
+CommandDef projectToSurfaceCommand(const CommandContext& context); // PureCAD
+CommandDef arrangeCommand(const CommandContext& context);          // PureCAD: Fusion's Arrange
 // Helix Curve: a helical 3D curve about an axis, a path (mitcad#1777).
 CommandDef helixCurveCommand(const CommandContext& context);
 // Helix's sizes, shared by Surface Helix (mitcad#1797): the Type (a size
