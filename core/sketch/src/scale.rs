@@ -215,7 +215,11 @@ impl SketchEdit<'_> {
         if !(factor.is_finite() && factor > 0.0) || (factor - 1.0).abs() <= SCALE_EPSILON {
             return Ok(None);
         }
-        let center = if about_origin { [0.0, 0.0] } else { self.points_middle() };
+        let center = if about_origin {
+            [0.0, 0.0]
+        } else {
+            self.points_middle()
+        };
         self.scale_geometry(factor, center);
         Ok(Some(factor))
     }

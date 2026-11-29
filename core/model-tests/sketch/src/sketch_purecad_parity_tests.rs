@@ -66,7 +66,10 @@ fn positions_are_measured_from_the_datum_point() {
         );
     }
     // A free point apart from the rectangle, placed from the datum.
-    command(&mut d, json!({"cmd": "sketch.add_point", "sketch": "F1", "at": [60.0, 40.0]}));
+    command(
+        &mut d,
+        json!({"cmd": "sketch.add_point", "sketch": "F1", "at": [60.0, 40.0]}),
+    );
     command(
         &mut d,
         json!({"cmd": "sketch.auto_constrain", "sketch": "F1", "relations": true}),
@@ -83,7 +86,10 @@ fn positions_are_measured_from_the_datum_point() {
                    "end": corners[(i + 1) % 4]}),
         );
     }
-    command(&mut d, json!({"cmd": "sketch.add_point", "sketch": "F1", "at": [60.0, 40.0]}));
+    command(
+        &mut d,
+        json!({"cmd": "sketch.add_point", "sketch": "F1", "at": [60.0, 40.0]}),
+    );
     let result = command(
         &mut d,
         json!({"cmd": "sketch.auto_constrain", "sketch": "F1", "datum": datum}),
@@ -120,7 +126,13 @@ fn the_datum_must_be_a_point() {
 #[test]
 fn a_control_point_spline_takes_its_knots() {
     let mut d = new_sketch();
-    let points = json!([[0.0, 0.0], [10.0, 10.0], [20.0, 0.0], [30.0, 10.0], [40.0, 0.0]]);
+    let points = json!([
+        [0.0, 0.0],
+        [10.0, 10.0],
+        [20.0, 0.0],
+        [30.0, 10.0],
+        [40.0, 0.0]
+    ]);
     let knots = json!([0.0, 0.0, 0.0, 0.0, 0.3, 1.0, 1.0, 1.0, 1.0]);
     let result = command(
         &mut d,
@@ -145,7 +157,10 @@ fn wrong_knots_are_refused_in_words() {
     let points = json!([[0.0, 0.0], [10.0, 10.0], [20.0, 0.0], [30.0, 10.0]]);
     for (knots, word) in [
         (json!([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0]), "needs 8 knots"),
-        (json!([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.5]), "never fall"),
+        (
+            json!([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.5]),
+            "never fall",
+        ),
         (json!([0.0, 0.0, 0.1, 0.2, 0.8, 1.0, 1.0, 1.0]), "clamped"),
     ] {
         let error = rejected(
@@ -204,8 +219,11 @@ fn a_body_on_the_axis_spun_both_sides_is_one_outline() {
                "length": 40, "width": 10, "height": 10, "operation": "new_body"}}),
     );
     let body = format!("{}.b0", added["uid"].as_str().unwrap());
-    command(&mut d, json!({"cmd": "add_feature", "def": {"type": "move", "bodies": [body],
-        "transform": {"type": "translate_xyz", "x": 0, "y": 0, "z": -5}}}));
+    command(
+        &mut d,
+        json!({"cmd": "add_feature", "def": {"type": "move", "bodies": [body],
+        "transform": {"type": "translate_xyz", "x": 0, "y": 0, "z": -5}}}),
+    );
     let result = command(
         &mut d,
         json!({"cmd": "sketch.spun_profile", "sketch": "F1", "body": body, "axis": "x"}),
@@ -218,11 +236,24 @@ fn a_body_on_the_axis_spun_both_sides_is_one_outline() {
         .unwrap()
         .iter()
         .filter(|e| e["type"] == "point")
-        .map(|e| (e["id"].as_str().unwrap().to_owned(), [e["at"][0].as_f64().unwrap(), e["at"][1].as_f64().unwrap()]))
+        .map(|e| {
+            (
+                e["id"].as_str().unwrap().to_owned(),
+                [e["at"][0].as_f64().unwrap(), e["at"][1].as_f64().unwrap()],
+            )
+        })
         .collect();
-    for e in s["entities"].as_array().unwrap().iter().filter(|e| e["type"] == "line") {
+    for e in s["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["type"] == "line")
+    {
         let a = points[e["start"].as_str().unwrap()];
         let b = points[e["end"].as_str().unwrap()];
-        assert!(!(a[1].abs() < 1e-9 && b[1].abs() < 1e-9), "a line along the axis: {e}");
+        assert!(
+            !(a[1].abs() < 1e-9 && b[1].abs() < 1e-9),
+            "a line along the axis: {e}"
+        );
     }
 }

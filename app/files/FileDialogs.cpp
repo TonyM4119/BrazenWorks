@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "FileDialogs.hpp"
+#include "../framework/LengthSpinBox.hpp"
+#include "../framework/LengthUnits.hpp"
 #include "FileFormats.hpp"
 #include "framework/ModelMessages.hpp"
 
@@ -682,10 +684,9 @@ std::optional<DxfChoice> askDxfInsert(QWidget* parent, const QString& file,
   anchors->setToolTip(QObject::tr("The point of the drawing that goes to X, Y in the sketch"));
   form->addRow(QObject::tr("Place:"), anchors);
   const auto coordinate = [] {
-    auto* box = new DecimalSpinBox;
+    auto* box = new LengthSpinBox; // PureCAD: in the design's unit
     box->setRange(-1e6, 1e6);
-    box->setDecimals(3);
-    box->setSuffix(QStringLiteral(" mm"));
+    box->setLengthDecimals(3);
     return box;
   };
   auto* x = coordinate();
@@ -741,7 +742,7 @@ std::optional<DxfChoice> askDxfInsert(QWidget* parent, const QString& file,
   };
   const auto updateSize = [box, size] {
     const auto b = box();
-    size->setText(b ? QObject::tr("%1 × %2 mm").arg(b->width(), 0, 'g', 6).arg(b->height(), 0, 'g', 6)
+    size->setText(b ? QObject::tr("%1 × %2").arg(shownLengthNumber(b->width(), 'g', 6)).arg(shownLength(b->height(), 'g', 6))
                     : QObject::tr("nothing"));
   };
   QObject::connect(layers, &QListWidget::itemChanged, &dialog, [updateSize] { updateSize(); });
@@ -843,10 +844,9 @@ std::optional<DxfChoice> askSvgInsert(QWidget* parent, const QString& file,
   scale->setToolTip(QObject::tr("Millimeters in the sketch per millimeter of the drawing"));
   form->addRow(QObject::tr("Scale:"), scale);
   const auto coordinate = [] {
-    auto* box = new DecimalSpinBox;
+    auto* box = new LengthSpinBox; // PureCAD: in the design's unit
     box->setRange(-1e6, 1e6);
-    box->setDecimals(3);
-    box->setSuffix(QStringLiteral(" mm"));
+    box->setLengthDecimals(3);
     return box;
   };
   auto* x = coordinate();
@@ -863,9 +863,9 @@ std::optional<DxfChoice> askSvgInsert(QWidget* parent, const QString& file,
   auto* size = new QLabel;
   form->addRow(QObject::tr("Size:"), size);
   const auto updateSize = [size, scale, drawn] {
-    size->setText(QObject::tr("%1 × %2 mm")
-                      .arg(drawn.at(0).toDouble() * scale->value(), 0, 'g', 6)
-                      .arg(drawn.at(1).toDouble() * scale->value(), 0, 'g', 6));
+    size->setText(QObject::tr("%1 × %2")
+                      .arg(shownLengthNumber(drawn.at(0).toDouble() * scale->value(), 'g', 6))
+                      .arg(shownLength(drawn.at(1).toDouble() * scale->value(), 'g', 6)));
   };
   QObject::connect(scale, &QDoubleSpinBox::valueChanged, &dialog, [updateSize] { updateSize(); });
   updateSize();
@@ -1105,12 +1105,11 @@ std::optional<MeshInsertChoice> askMeshInsert(QWidget* parent, const QString& fi
   convert->setToolTip(QObject::tr("A new solid of flat faces by Convert Mesh; the mesh body is kept, hidden"));
   convert->setChecked(settings.value(QStringLiteral("insertMesh/convertToSolid"), false).toBool());
   form->addRow(QString(), convert);
-  auto* tolerance = new QDoubleSpinBox;
-  tolerance->setDecimals(6);
+  auto* tolerance = new LengthSpinBox; // PureCAD: in the design's unit
+  tolerance->setLengthDecimals(6);
   tolerance->setRange(0.000001, 1.0);
   tolerance->setSingleStep(0.01);
   tolerance->setValue(0.01);
-  tolerance->setSuffix(QStringLiteral(" mm"));
   form->addRow(QObject::tr("Weld tolerance:"), tolerance);
   auto* angle = new QDoubleSpinBox;
   angle->setDecimals(3);
@@ -2414,8 +2413,8 @@ void showImportReport(QWidget* parent, const QString& file, const QJsonObject& r
                              .arg(level.value(QStringLiteral("meshes")).toInt())
                              .arg(level.value(QStringLiteral("boxes")).toInt())
                              .arg(level.value(QStringLiteral("elevation")).isDouble()
-                                      ? QObject::tr(", elevation %1 mm")
-                                            .arg(level.value(QStringLiteral("elevation")).toDouble(), 0, 'f', 1)
+                                      ? QObject::tr(", elevation %1")
+                                            .arg(shownLength(level.value(QStringLiteral("elevation")).toDouble(), 'f', 1))
                                       : QString());
     QTreeWidgetItem* row = addRow(
         level, {QString::number(++levelIndex), level.value(QStringLiteral("name")).toString(), QObject::tr("level"),
@@ -2653,14 +2652,14 @@ void showImportReport(QWidget* parent, const QString& file, const QJsonObject& r
     const double change = deviation.value(QStringLiteral("volume_change")).toDouble();
     const double fileChange = deviation.value(QStringLiteral("file_volume_change")).toDouble();
     const QJsonValue largest = deviation.value(QStringLiteral("largest_distance"));
-    deviations << QObject::tr("%1: %2; volume change %3 mm³ against the file's %4%5")
+    deviations << QObject::tr("%1: %2; volume change %3 against the file's %4%5")
                       .arg(item.value(QStringLiteral("name")).toString(),
                            accepted.isEmpty() ? QObject::tr("the file's stored geometry")
                                           : QObject::tr("kept parametric"))
-                      .arg(change, 0, 'f', 3)
-                      .arg(fileChange, 0, 'f', 3)
+                      .arg(shownVolume(change, 'f', 3))
+                      .arg(shownVolume(fileChange, 'f', 3))
                       .arg(largest.isDouble()
-                               ? QObject::tr(", its new faces up to %1 mm off").arg(largest.toDouble(), 0, 'f', 3)
+                               ? QObject::tr(", its new faces up to %1 off").arg(shownLength(largest.toDouble(), 'f', 3))
                                : QString());
   }
   if (!deviations.isEmpty()) {

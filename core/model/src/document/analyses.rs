@@ -1306,7 +1306,12 @@ impl<K: Kernel> Document<K> {
 
     /// PureCAD: as set_analysis_visible; `alone` false leaves the others
     /// shown as they are (Preferences › Graphics › Single surface analysis).
-    pub fn set_analysis_visible_with(&mut self, name: &str, visible: bool, alone: bool) -> Result<(), ModelError> {
+    pub fn set_analysis_visible_with(
+        &mut self,
+        name: &str,
+        visible: bool,
+        alone: bool,
+    ) -> Result<(), ModelError> {
         if !alone {
             let i = self.analysis_index(name)?;
             if self.state.analyses[i].visible == visible {

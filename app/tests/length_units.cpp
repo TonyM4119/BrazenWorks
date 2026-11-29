@@ -151,6 +151,27 @@ void rememberedTests() {
   CHECK(mitcad::rememberedLengthText(QStringLiteral("2 cm"), QStringLiteral("mm")) == QStringLiteral("20 mm"));
 }
 
+// PureCAD: lengths in shown text follow the active design's unit; in mm
+// designs exactly as before.
+void shownTextTests() {
+  mitcad::setShownLengthUnit(QStringLiteral("mm"));
+  CHECK(mitcad::shownLength(12.0, 'f', 1) == QStringLiteral("12.0 mm"));
+  CHECK(mitcad::shownArea(3.5, 'f', 1, QStringLiteral("mm2")) == QStringLiteral("3.5 mm2"));
+  CHECK(mitcad::shownLengthNumber(4.25, 'f', 2) == QStringLiteral("4.25"));
+  mitcad::setShownLengthUnit(QStringLiteral("in"));
+  CHECK(mitcad::shownLength(12.7, 'f', 1) == QStringLiteral("0.5 in"));
+  CHECK(mitcad::shownArea(1290.32) == QString::fromUtf8("2 in²"));
+  CHECK(mitcad::shownLengthUnitName() == QStringLiteral("in"));
+  CHECK(mitcad::shownLengthsInText(QStringLiteral("the depth 12.7 mm reaches face F2:top (radius 25.4 mm)")) ==
+        QStringLiteral("the depth 0.5 in reaches face F2:top (radius 1 in)"));
+  CHECK(mitcad::shownLengthsInText(QString::fromUtf8("an area of 645.16 mm² is left")) ==
+        QString::fromUtf8("an area of 1 in² is left"));
+  CHECK(mitcad::shownLengthsInText(QStringLiteral("M6x1 thread, 3 mmHg")) == QStringLiteral("M6x1 thread, 3 mmHg"));
+  mitcad::setShownLengthUnit(QString());
+  CHECK(mitcad::shownLengthUnit() == QStringLiteral("mm"));
+  CHECK(mitcad::shownLengthsInText(QStringLiteral("12.7 mm")) == QStringLiteral("12.7 mm"));
+}
+
 } // namespace
 
 int lengthUnitsTests() {
@@ -159,6 +180,7 @@ int lengthUnitsTests() {
   defaultTests();
   shownTests();
   rememberedTests();
+  shownTextTests();
   return failures;
 }
 MITCAD_UNIT_TEST(lengthUnitsTests);

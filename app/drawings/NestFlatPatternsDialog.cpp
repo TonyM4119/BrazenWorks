@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "NestFlatPatternsDialog.hpp"
+#include "../framework/LengthSpinBox.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -43,11 +45,10 @@ const char* const kKerfKey = "drawings/nestKerf";
 
 QDoubleSpinBox* lengthBox(const char* name, double low, double high, int decimals, double value,
                           const QString& tooltip) {
-  auto* box = new QDoubleSpinBox;
+  auto* box = new LengthSpinBox; // PureCAD: in the design's unit
   box->setObjectName(QString::fromLatin1(name));
   box->setRange(low, high);
-  box->setDecimals(decimals);
-  box->setSuffix(QStringLiteral(" mm"));
+  box->setLengthDecimals(decimals);
   box->setValue(value);
   box->setToolTip(tooltip);
   return box;
@@ -108,7 +109,7 @@ std::optional<NestChoice> askNestFlatPatterns(QWidget* parent, const QJsonArray&
     if (developed) {
       ++offered;
       table->setItem(i, 1,
-                     new QTableWidgetItem(Text::tr("%1 mm").arg(row.value(QStringLiteral("thickness")).toDouble())));
+                     new QTableWidgetItem(Text::tr("%1").arg(shownLength(row.value(QStringLiteral("thickness")).toDouble()))));
       table->setItem(i, 2,
                      new QTableWidgetItem(QStringLiteral("%1 × %2 mm")
                                               .arg(row.value(QStringLiteral("width")).toDouble(), 0, 'f', 1)

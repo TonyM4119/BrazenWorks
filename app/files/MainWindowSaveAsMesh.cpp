@@ -8,6 +8,7 @@
 // the file (or the folder) with the name of what is saved proposed, and
 // the model's `export` writes it. The design does not change.
 #include "../MainWindow.hpp"
+#include "../framework/LengthSpinBox.hpp"
 #include "framework/ModelMessages.hpp"
 
 #include <algorithm>
@@ -124,10 +125,9 @@ std::optional<SaveMeshOptions> askOptions(QWidget* parent, const MeshPlan& plan)
   refinement->addItem(QObject::tr("Custom"), QStringLiteral("custom"));
   refinement->setCurrentIndex(std::max(0, refinement->findData(options.refinement)));
   form->addRow(QObject::tr("&Refinement:"), refinement);
-  auto* deviation = new QDoubleSpinBox;
-  deviation->setDecimals(4);
+  auto* deviation = new LengthSpinBox; // PureCAD: in the design's unit
+  deviation->setLengthDecimals(4);
   deviation->setRange(0.0001, 100.0);
-  deviation->setSuffix(QStringLiteral(" mm"));
   deviation->setValue(options.deviation);
   form->addRow(QObject::tr("Surface &deviation:"), deviation);
   auto* angle = new QDoubleSpinBox;
@@ -137,10 +137,9 @@ std::optional<SaveMeshOptions> askOptions(QWidget* parent, const MeshPlan& plan)
   angle->setValue(options.angle);
   form->addRow(QObject::tr("&Normal deviation:"), angle);
   // 0: no limit.
-  auto* maxEdge = new QDoubleSpinBox;
-  maxEdge->setDecimals(3);
+  auto* maxEdge = new LengthSpinBox; // PureCAD: in the design's unit
+  maxEdge->setLengthDecimals(3);
   maxEdge->setRange(0.0, 100000.0);
-  maxEdge->setSuffix(QStringLiteral(" mm"));
   maxEdge->setSpecialValueText(QObject::tr("None"));
   maxEdge->setValue(options.maxEdge);
   form->addRow(QObject::tr("Maximum &edge length:"), maxEdge);

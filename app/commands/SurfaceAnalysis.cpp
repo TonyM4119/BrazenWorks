@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "SurfaceAnalysis.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -294,7 +295,7 @@ QColor curvatureColor(std::optional<double> value, double limit, const std::arra
 QString curvatureText(double value, const QString& unit) {
   const QString text = QStringLiteral("%1 %2").arg(significant(value), unitText(unit));
   if (unit == QStringLiteral("1/mm") && value != 0.0 && std::isfinite(value)) {
-    return QObject::tr("%1 (radius %2 mm)").arg(text, significant(1.0 / std::abs(value)));
+    return QObject::tr("%1 (radius %2)").arg(text, shownLength(significant(1.0 / std::abs(value))));
   }
   return text;
 }
@@ -314,10 +315,10 @@ QString surfaceAnalysisText(const QJsonObject& answer, const BodyNames& name, co
     for (const QJsonValue& value : bodies) {
       const QJsonObject body = value.toObject();
       QStringList lines{QStringLiteral("<b>%1</b>").arg(nameOf(body, name).toHtmlEscaped())};
-      lines << swatch(zebra[0], QObject::tr("Dark stripes: %1 mm²")
-                                    .arg(fixed(body.value(QStringLiteral("dark_area")).toDouble(), 1)));
-      lines << swatch(zebra[1], QObject::tr("Light stripes: %1 mm²")
-                                    .arg(fixed(body.value(QStringLiteral("light_area")).toDouble(), 1)));
+      lines << swatch(zebra[0], QObject::tr("Dark stripes: %1")
+                                    .arg(shownArea(fixed(body.value(QStringLiteral("dark_area")).toDouble(), 1), 'g', 6, QString::fromUtf8("mm²"))));
+      lines << swatch(zebra[1], QObject::tr("Light stripes: %1")
+                                    .arg(shownArea(fixed(body.value(QStringLiteral("light_area")).toDouble(), 1), 'g', 6, QString::fromUtf8("mm²"))));
       parts << lines.join(QStringLiteral("<br>"));
     }
     parts << QObject::tr("<i>Stripes that jump where faces meet show an edge (G0), a kink shows faces that are "

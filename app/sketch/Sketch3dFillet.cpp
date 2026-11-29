@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "Sketch3dFillet.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -201,9 +202,10 @@ std::optional<FilletArc> filletArc(const Sketch3dModel& model, const FilletCorne
                                   std::pair<QString, Xyz>(corner.second, corner.secondEnd)}) {
     const double length = distance(corner.at, end);
     if (arc.setback >= length - kMinimum) {
-      return fail(Text::tr("A radius of %1 mm does not fit %2: the arc would touch it %3 mm from the corner, "
-                           "and it is %4 mm long.")
-                      .arg(mm(radius), lineName(model, line), mm(arc.setback), mm(length)));
+      return fail(Text::tr("A radius of %1 does not fit %2: the arc would touch it %3 from the corner, "
+                           "and it is %4 long.")
+                      .arg(shownLength(mm(radius)), lineName(model, line), shownLength(mm(arc.setback)),
+                           shownLength(mm(length))));
     }
   }
   arc.center = add(corner.at, scaled(*bisector, radius / std::sin(half)));

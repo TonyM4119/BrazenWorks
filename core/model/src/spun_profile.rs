@@ -47,7 +47,11 @@ pub fn spun_profile(
     let map = |p: P3| -> P2 {
         let d = sub(p, origin);
         let t = dot(d, direction);
-        let off = [d[0] - t * direction[0], d[1] - t * direction[1], d[2] - t * direction[2]];
+        let off = [
+            d[0] - t * direction[0],
+            d[1] - t * direction[1],
+            d[2] - t * direction[2],
+        ];
         [t, dot(off, off).sqrt()]
     };
     // The region's extent.
@@ -144,7 +148,10 @@ pub fn spun_profile(
     // runs along the axis's row.
     for poly in &mut loops {
         for p in poly.iter_mut() {
-            *p = [origin2[0] + p[0] * cell, (origin2[1] + p[1] * cell).max(0.0)];
+            *p = [
+                origin2[0] + p[0] * cell,
+                (origin2[1] + p[1] * cell).max(0.0),
+            ];
         }
         *poly = thin(poly, tolerance);
     }
@@ -203,7 +210,11 @@ fn trace(w: usize, h: usize, inside: &dyn Fn(isize, isize) -> bool) -> Vec<Vec<P
         // Corners only: points along a straight run left out.
         let mut corners = Vec::new();
         for i in 0..poly.len() {
-            let (a, b, c) = (poly[(i + poly.len() - 1) % poly.len()], poly[i], poly[(i + 1) % poly.len()]);
+            let (a, b, c) = (
+                poly[(i + poly.len() - 1) % poly.len()],
+                poly[i],
+                poly[(i + 1) % poly.len()],
+            );
             if (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) != 0.0 {
                 corners.push(b);
             }
@@ -234,7 +245,8 @@ fn thin(poly: &[P2], tolerance: f64) -> Vec<P2> {
     }
     let far = (1..n)
         .max_by(|&i, &j| {
-            let d = |k: usize| (poly[k][0] - poly[0][0]).powi(2) + (poly[k][1] - poly[0][1]).powi(2);
+            let d =
+                |k: usize| (poly[k][0] - poly[0][0]).powi(2) + (poly[k][1] - poly[0][1]).powi(2);
             d(i).total_cmp(&d(j))
         })
         .expect("points");
@@ -258,7 +270,11 @@ fn thin(poly: &[P2], tolerance: f64) -> Vec<P2> {
             spans.push((at, b));
         }
     }
-    poly.iter().zip(&keep).filter(|(_, k)| **k).map(|(p, _)| *p).collect()
+    poly.iter()
+        .zip(&keep)
+        .filter(|(_, k)| **k)
+        .map(|(p, _)| *p)
+        .collect()
 }
 
 #[cfg(test)]
@@ -274,7 +290,14 @@ mod tests {
                 if i & 4 == 4 { hi[2] } else { lo[2] },
             ]
         };
-        let quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+        let quads = [
+            [0, 2, 3, 1],
+            [4, 5, 7, 6],
+            [0, 1, 5, 4],
+            [2, 6, 7, 3],
+            [0, 4, 6, 2],
+            [1, 3, 7, 5],
+        ];
         quads
             .iter()
             .flat_map(|q| [[c(q[0]), c(q[1]), c(q[2])], [c(q[0]), c(q[2]), c(q[3])]])
@@ -283,7 +306,12 @@ mod tests {
 
     fn reach(loops: &[Vec<P2>]) -> (f64, f64, f64, f64) {
         let pts = loops.iter().flatten();
-        let mut r = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+        let mut r = (
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        );
         for p in pts {
             r = (r.0.min(p[0]), r.1.max(p[0]), r.2.min(p[1]), r.3.max(p[1]));
         }
@@ -297,7 +325,10 @@ mod tests {
         let loops = spun_profile(&bar, [0.0; 3], [0.0, 0.0, 1.0], 0.05).unwrap();
         assert_eq!(loops.len(), 1, "{loops:?}");
         let (t0, t1, r0, r1) = reach(&loops);
-        assert!((t0 - 0.0).abs() < 0.1 && (t1 - 40.0).abs() < 0.1, "{t0} {t1}");
+        assert!(
+            (t0 - 0.0).abs() < 0.1 && (t1 - 40.0).abs() < 0.1,
+            "{t0} {t1}"
+        );
         assert!(r0.abs() < 1e-9, "down to the axis: {r0}");
         assert!((r1 - 50f64.sqrt()).abs() < 0.1, "{r1}");
     }

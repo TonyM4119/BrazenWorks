@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "BuildLists.hpp"
+#include "../framework/LengthUnits.hpp"
+#include "../framework/LengthSpinBox.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -68,11 +70,30 @@ constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 QString text(const QJsonObject& object, const char* key) { return object.value(QLatin1String(key)).toString(); }
 
+// PureCAD: in the design's unit (a design in mm as before, to 0.1 mm).
 QString millimetresText(double value) {
   if (!std::isfinite(value)) {
     return QString();
   }
+  if (shownLengthUnitName() != QLatin1String("mm")) {
+    return shownLengthNumber(value);
+  }
   return QString::number(std::round(value * 10.0) / 10.0, 'f', 1);
+}
+
+// An area in mm² as a number in the design's unit squared.
+QString squareText(double value, int decimals) {
+  const double size = lengthUnitSize(shownLengthUnitName());
+  return QString::number(value / (size * size), 'f', size == 1.0 ? decimals : decimals + 2);
+}
+
+// A column heading with the design's unit in place of "mm" ("Length (in)").
+QString inUnit(const QString& heading) {
+  QString shown = heading;
+  shown.replace(QStringLiteral("(mm²)"), QStringLiteral("(%1²)").arg(shownLengthUnitName()));
+  shown.replace(QStringLiteral("(mm)"), QStringLiteral("(%1)").arg(shownLengthUnitName()));
+  shown.replace(QStringLiteral("(mm,"), QStringLiteral("(%1,").arg(shownLengthUnitName()));
+  return shown;
 }
 
 // A cut's angle (radians, as the replies give angles) in degrees: "45 deg",
@@ -238,21 +259,21 @@ QVector<ListTable> cutListTables(const QJsonObject& answer) {
   // Timber (mitcad#478): its columns only when the design has timber.
   const bool timber = answer.value(QStringLiteral("timber")).toBool();
   ListTable rows{QObject::tr("Cut List"),
-                 {QObject::tr("Quantity"), QObject::tr("Component"), QObject::tr("Length (mm)"), QObject::tr("End A"),
+                 {QObject::tr("Quantity"), QObject::tr("Component"), inUnit(QObject::tr("Length (mm)")), QObject::tr("End A"),
                   QObject::tr("End B"), QObject::tr("Machining"), QObject::tr("Own Features"), QObject::tr("Supplier"),
                   QObject::tr("Part Number"), QObject::tr("Mass Each (kg)")},
                  {}};
   rows.nameColumn = 1;
   if (timber) {
     rows.columns << QObject::tr("Material") << QObject::tr("Grade") << QObject::tr("Finish")
-                 << QObject::tr("Nominal (mm)") << QObject::tr("Actual (mm)") << QObject::tr("Running Meters (m)")
+                 << inUnit(QObject::tr("Nominal (mm)")) << inUnit(QObject::tr("Actual (mm)")) << QObject::tr("Running Meters (m)")
                  << QObject::tr("Volume (m³)");
   }
   // Profiled boards (mitcad#477): their columns only when the design has
   // them.
   const bool profiled = timber && answer.value(QStringLiteral("profiled")).toBool();
   if (profiled) {
-    rows.columns << QObject::tr("Profile") << QObject::tr("Cover Width (mm)") << QObject::tr("Area Covered (m²)");
+    rows.columns << QObject::tr("Profile") << inUnit(QObject::tr("Cover Width (mm)")) << QObject::tr("Area Covered (m²)");
   }
   // The timber frames' members by frame (mitcad#522): the last column, only
   // when the design has frames.
@@ -297,14 +318,14 @@ QVector<ListTable> cutListTables(const QJsonObject& answer) {
     rows.rows.append(total);
   }
   ListTable stock{QObject::tr("Stock"),
-                  {QObject::tr("Component"), QObject::tr("Stock Length (mm)"),
-                   QObject::tr("Pieces (mm, in cutting order; | between stock pieces)"), QObject::tr("Stock Pieces"),
-                   QObject::tr("Offcut (mm)"), QObject::tr("Too Long for the Stock (mm)")},
+                  {QObject::tr("Component"), inUnit(QObject::tr("Stock Length (mm)")),
+                   inUnit(QObject::tr("Pieces (mm, in cutting order; | between stock pieces)")), QObject::tr("Stock Pieces"),
+                   inUnit(QObject::tr("Offcut (mm)")), inUnit(QObject::tr("Too Long for the Stock (mm)"))},
                   {}};
   stock.nameColumn = 0;
   if (timber) {
     // Stock per size, each piece's stock length (mitcad#478).
-    stock.columns << QObject::tr("Size") << QObject::tr("Stock Lengths (mm)");
+    stock.columns << QObject::tr("Size") << inUnit(QObject::tr("Stock Lengths (mm)"));
   }
   for (const QJsonValue& value : answer.value(QStringLiteral("stock")).toArray()) {
     // {source, designation, stock_length, pieces, bars, needed, offcut, too_long}
@@ -367,8 +388,8 @@ QVector<ListTable> cutListTables(const QJsonObject& answer) {
   const QJsonArray plates = answer.value(QStringLiteral("plates")).toArray();
   if (!plates.isEmpty()) {
     ListTable plate{QObject::tr("End Cap Plates"),
-                    {QObject::tr("Quantity"), QObject::tr("Plate"), QObject::tr("Width (mm)"),
-                     QObject::tr("Height (mm)"), QObject::tr("Thickness (mm)"), QObject::tr("Area (mm²)"),
+                    {QObject::tr("Quantity"), QObject::tr("Plate"), inUnit(QObject::tr("Width (mm)")),
+                     inUnit(QObject::tr("Height (mm)")), inUnit(QObject::tr("Thickness (mm)")), inUnit(QObject::tr("Area (mm²)")),
                      QObject::tr("Material"), QObject::tr("Mass Each (kg)")},
                     {}};
     plate.nameColumn = 1;
@@ -378,7 +399,7 @@ QVector<ListTable> cutListTables(const QJsonObject& answer) {
                          millimetresText(lengthOf(row.value(QStringLiteral("width")))),
                          millimetresText(lengthOf(row.value(QStringLiteral("height")))),
                          millimetresText(lengthOf(row.value(QStringLiteral("thickness")))),
-                         QString::number(row.value(QStringLiteral("area")).toDouble(), 'f', 1), text(row, "material"),
+                         squareText(row.value(QStringLiteral("area")).toDouble(), 1), text(row, "material"),
                          massText(row.value(QStringLiteral("mass")))});
     }
     tables.append(plate);
@@ -484,20 +505,26 @@ QVector<ListTable> partsListTables(const QJsonObject& answer, const QJsonObject&
 
 QVector<ListTable> sheetMetalTables(const QJsonObject& answer) {
   ListTable sheets{QObject::tr("Sheet Metal"),
-                   {QObject::tr("Quantity"), QObject::tr("Component"), QObject::tr("Body"), QObject::tr("Thickness (mm)"),
-                    QObject::tr("Material"), QObject::tr("Flat Width (mm)"), QObject::tr("Flat Height (mm)"),
-                    QObject::tr("Area (mm²)"), QObject::tr("Bends"), QObject::tr("Flat Pattern")},
+                   {QObject::tr("Quantity"), QObject::tr("Component"), QObject::tr("Body"), inUnit(QObject::tr("Thickness (mm)")),
+                    QObject::tr("Material"), inUnit(QObject::tr("Flat Width (mm)")), inUnit(QObject::tr("Flat Height (mm)")),
+                    inUnit(QObject::tr("Area (mm²)")), QObject::tr("Bends"), QObject::tr("Flat Pattern")},
                    {}};
   sheets.nameColumn = 1;
-  const auto number = [](const QJsonValue& value, int decimals) {
-    return value.isDouble() ? QString::number(value.toDouble(), 'f', decimals) : QString();
+  // A length in the design's unit (a design in mm as before).
+  const auto length = [](const QJsonValue& value, int decimals) {
+    if (!value.isDouble()) {
+      return QString();
+    }
+    return shownLengthUnitName() == QLatin1String("mm") ? QString::number(value.toDouble(), 'f', decimals)
+                                                        : shownLengthNumber(value.toDouble());
   };
   for (const QJsonValue& value : answer.value(QStringLiteral("rows")).toArray()) {
     const QJsonObject row = value.toObject();
     sheets.rows.append({countText(row.value(QStringLiteral("quantity"))), text(row, "component_name"), text(row, "name"),
-                        number(row.value(QStringLiteral("thickness")), 2), text(row, "material"),
-                        number(row.value(QStringLiteral("width")), 1), number(row.value(QStringLiteral("height")), 1),
-                        number(row.value(QStringLiteral("area")), 1),
+                        length(row.value(QStringLiteral("thickness")), 2), text(row, "material"),
+                        length(row.value(QStringLiteral("width")), 1), length(row.value(QStringLiteral("height")), 1),
+                        row.value(QStringLiteral("area")).isDouble() ? squareText(row.value(QStringLiteral("area")).toDouble(), 1)
+                                                                     : QString(),
                         row.value(QStringLiteral("bends")).isDouble() ? countText(row.value(QStringLiteral("bends")))
                                                                      : QString(),
                         text(row, "problem")});
@@ -518,12 +545,12 @@ BuildListsDialog::BuildListsDialog(const CommandContext& model, const QString& d
   auto* cutPage = new QWidget;
   auto* cut = new QVBoxLayout(cutPage);
   auto* options = new QFormLayout;
-  m_kerf = new QDoubleSpinBox;
+  auto* kerf = new LengthSpinBox; // PureCAD: in the design's unit
+  m_kerf = kerf;
   m_kerf->setObjectName(QStringLiteral("cutListKerf"));
   m_kerf->setRange(0.0, 20.0);
-  m_kerf->setDecimals(1);
+  kerf->setLengthDecimals(1);
   m_kerf->setSingleStep(0.5);
-  m_kerf->setSuffix(QStringLiteral(" mm"));
   m_kerf->setValue(3.0);
   m_kerf->setToolTip(tr("What each saw cut takes from the stock, for the stock pieces needed"));
   options->addRow(tr("&Kerf:"), m_kerf);

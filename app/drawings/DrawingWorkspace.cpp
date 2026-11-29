@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "DrawingWorkspace.hpp"
+#include "../framework/LengthUnits.hpp"
 #include "framework/ModelMessages.hpp"
 
 #include <algorithm>
@@ -518,8 +519,8 @@ QString snapHint(const QJsonObject& answer) {
   if (answer.contains(QStringLiteral("angle"))) {
     return QObject::tr("%1°").arg(QString::number(answer.value(QStringLiteral("angle")).toDouble(), 'g', 4));
   }
-  return QObject::tr("%1 mm × %2")
-      .arg(QString::number(answer.value(QStringLiteral("spacing")).toDouble(), 'g', 4))
+  return QObject::tr("%1 × %2")
+      .arg(shownLength(QString::number(answer.value(QStringLiteral("spacing")).toDouble(), 'g', 4)))
       .arg(answer.value(QStringLiteral("multiple")).toInt());
 }
 
@@ -1644,9 +1645,9 @@ void DrawingWorkspace::fillPanel() {
     // A size of its own as its width and height (mitcad#1625).
     const QString size = sheet.value(QStringLiteral("size")).toString();
     m_form->addRow(tr("Size"), new QLabel(size == QStringLiteral("custom")
-                                              ? tr("%1 × %2 mm")
-                                                    .arg(QString::number(sheet.value(QStringLiteral("width")).toDouble(), 'g', 6),
-                                                         QString::number(sheet.value(QStringLiteral("height")).toDouble(), 'g', 6))
+                                              ? tr("%1 × %2")
+                                                    .arg(shownLengthNumber(sheet.value(QStringLiteral("width")).toDouble(), 'g', 6),
+                                                         shownLength(sheet.value(QStringLiteral("height")).toDouble(), 'g', 6))
                                               : QString(size).replace(QLatin1Char('_'), QLatin1Char(' '))));
     m_form->addRow(tr("Scale"), new QLabel(sheet.value(QStringLiteral("scale")).toString()));
     const QString sheetUnits = sheet.value(QStringLiteral("units")).toString();
@@ -4728,7 +4729,7 @@ void DrawingWorkspace::fillTitleBlockPanel() {
   // The grid the clicks snap to.
   QList<QPair<QString, QString>> steps;
   for (const double step : {0.5, 1.0, 2.0, 2.5, 5.0, 10.0}) {
-    steps.append({QString::number(step), tr("%1 mm").arg(QString::number(step))});
+    steps.append({QString::number(step), tr("%1").arg(shownLength(QString::number(step)))});
   }
   QComboBox* grid = comboOf(steps, QString::number(editor.grid()));
   grid->setObjectName(QStringLiteral("titleBlockGrid"));
@@ -5796,7 +5797,7 @@ void DrawingWorkspace::fillPartPanel(int id) {
   for (const QJsonValue& value : json.value(QStringLiteral("faces")).toArray()) {
     const QJsonObject face = value.toObject();
     const QString name = face.value(QStringLiteral("face")).toString();
-    faces.append({name, tr("%1 (%2 mm²)").arg(name).arg(face.value(QStringLiteral("area")).toDouble(), 0, 'f', 0)});
+    faces.append({name, tr("%1 (%2)").arg(name).arg(shownArea(face.value(QStringLiteral("area")).toDouble(), 'f', 0, QString::fromUtf8("mm²")))});
   }
   const bool own = json.value(QStringLiteral("own_face")).toBool();
   QComboBox* face = comboOf(faces, own ? json.value(QStringLiteral("face")).toString() : QString());

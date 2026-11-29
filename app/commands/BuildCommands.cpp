@@ -1989,8 +1989,8 @@ Inspection inspectPlacement(const SharedPtr& shared, const QString& role, const 
     shared->setSide(shown);
     const QString kind = str(side, "kind");
     const QString from = fromText(shown.from);
-    lines << (kind.isEmpty() ? QObject::tr("%1 mm from %2").arg(shown.offset, 0, 'f', 1).arg(from)
-                             : QObject::tr("%1 mm from %2 (%3)").arg(shown.offset, 0, 'f', 1).arg(from, snapText(side)));
+    lines << (kind.isEmpty() ? QObject::tr("%1 from %2").arg(shownLength(shown.offset, 'f', 1)).arg(from)
+                             : QObject::tr("%1 from %2 (%3)").arg(shownLength(shown.offset, 'f', 1)).arg(from, snapText(side)));
     // Across a side with several slots (mitcad#2002), apart from the snap
     // along it: centered between the slots, or on the slot nearest the
     // click.
@@ -2047,9 +2047,9 @@ Inspection inspectPlacement(const SharedPtr& shared, const QString& role, const 
     const QJsonValue offset = end.value(QStringLiteral("offset"));
     const bool straight = dotOf(end.value(QStringLiteral("direction")).toArray(), straightOf(end)) > 1.0 - 1e-6;
     lines << (straight ? QObject::tr("Straight on (%1), miter %2").arg(towards, cut)
-                       : QObject::tr("Turned to %1 at %2 mm from the outer side, miter %3")
+                       : QObject::tr("Turned to %1 at %2 from the outer side, miter %3")
                              .arg(towards)
-                             .arg(offset.toDouble(), 0, 'f', 1)
+                             .arg(shownLength(offset.toDouble(), 'f', 1))
                              .arg(cut));
     // A corner placement miters both components (mitcad#1940): said where
     // the end is picked, so that a corner is not placed square and mitered
@@ -2065,7 +2065,7 @@ Inspection inspectPlacement(const SharedPtr& shared, const QString& role, const 
                                         : QString());
   }
   if (part.cutToLength()) {
-    QString shown = std::isfinite(length) ? QObject::tr("Length %1 mm").arg(length, 0, 'f', 1) : QObject::tr("Length");
+    QString shown = std::isfinite(length) ? QObject::tr("Length %1").arg(shownLength(length, 'f', 1)) : QObject::tr("Length");
     if (!placed.target.isEmpty() && !placed.toFace) {
       shown += QObject::tr(", to %1 (Tab: face, center, through; typing a length detaches it)")
                    .arg(targetText(placed.target, context).toHtmlEscaped());
@@ -3383,15 +3383,15 @@ Inspection inspectTimber(const SharedPtr& shared, const CommandState& state, con
                                  placed.width, placed.cover);
       // Boards that join are laid edge to edge (mitcad#477).
       const bool joined = placed.cover > 0.0 && state.choice(kSpacingMode) == kGap;
-      const QString spacing = joined ? QObject::tr("edge to edge, cover %1 mm").arg(placed.cover, 0, 'g', 6)
+      const QString spacing = joined ? QObject::tr("edge to edge, cover %1").arg(shownLength(placed.cover, 'g', 6))
                                      : spacingText(state);
       // Each count in a text of its own (mitcad#1758).
       const QString over = QObject::tr("Over %n face(s)", "Timber row: the faces the row goes over",
                                        static_cast<int>(state.items(kFaces).size()));
-      lines << QObject::tr("%1, %2 mm: %n member(s), %3", "Timber row: over the faces, the span, the members",
+      lines << QObject::tr("%1, %2: %n member(s), %3", "Timber row: over the faces, the span, the members",
                            count)
                    .arg(over)
-                   .arg(placed.span, 0, 'f', 1)
+                   .arg(shownLength(placed.span, 'f', 1))
                    .arg(spacing.toHtmlEscaped());
       logged = QStringLiteral("row over %1 face(s), span %2 mm, %3 member(s), %4")
                 .arg(state.items(kFaces).size())
@@ -3438,7 +3438,7 @@ Inspection inspectTimber(const SharedPtr& shared, const CommandState& state, con
       length = points.start.Distance(points.end);
     }
     const QString lie = state.choice(kLie).isEmpty() ? QStringLiteral("flat") : state.choice(kLie);
-    lines << (std::isfinite(length) ? QObject::tr("Length %1 mm (by two points)").arg(length, 0, 'f', 1)
+    lines << (std::isfinite(length) ? QObject::tr("Length %1 (by two points)").arg(shownLength(length, 'f', 1))
                                     : QObject::tr("Length"));
     lines << QObject::tr("%1 (Tab: flat or on edge)").arg(cmd::label(kLies, lie));
     // What each point is on, as the model found it, its end cut back to
@@ -3625,7 +3625,7 @@ Inspection inspectAlong(const SharedPtr& shared, const CommandState& state, cons
   const build::Frame frame = build::frameOf(preview.answer.value(QStringLiteral("frame")));
   const double length = build::lengthOf(preview.answer.value(QStringLiteral("length")));
   const QString lie = state.choice(kLie).isEmpty() ? QStringLiteral("flat") : state.choice(kLie);
-  lines << (std::isfinite(length) ? QObject::tr("Length %1 mm (along the edge)").arg(length, 0, 'f', 1)
+  lines << (std::isfinite(length) ? QObject::tr("Length %1 (along the edge)").arg(shownLength(length, 'f', 1))
                                   : QObject::tr("Length"));
   lines << QObject::tr("%1 (Tab: flat or on edge)").arg(cmd::label(kLies, lie));
   lines << QObject::tr("On the face, its side flush with the edge; it follows the part when the part changes");
@@ -4421,7 +4421,7 @@ struct FramePlacement {
 
 // A wall's size for the panel and the log: "wall 3600 x 2400 mm".
 QString wallWhat(double length, double height) {
-  return QObject::tr("wall %1 × %2 mm").arg(length, 0, 'f', 0).arg(height, 0, 'f', 0);
+  return QObject::tr("wall %1 × %2").arg(shownLengthNumber(length, 'f', 0)).arg(shownLength(height, 'f', 0));
 }
 
 // A wall's Corner (mitcad#510): Butt unless Lapped plates or Straight
@@ -4465,10 +4465,10 @@ QString sidePlaceText(const QJsonObject& junction) {
   const double mm = offset.toDouble();
   const bool zero = std::abs(mm) < 0.05;
   if (from == QStringLiteral("middle")) {
-    return zero ? QObject::tr("at the middle") : QObject::tr("%1 mm from the middle").arg(mm, 0, 'f', 0);
+    return zero ? QObject::tr("at the middle") : QObject::tr("%1 from the middle").arg(shownLength(mm, 'f', 0));
   }
   const QString end = from.toUpper();
-  return zero ? QObject::tr("flush with end %1").arg(end) : QObject::tr("%1 mm from end %2").arg(mm, 0, 'f', 0).arg(end);
+  return zero ? QObject::tr("flush with end %1").arg(end) : QObject::tr("%1 from end %2").arg(shownLength(mm, 'f', 0)).arg(end);
 }
 
 // Where a wall started on another wall's side meets it (the answer's
@@ -4496,15 +4496,15 @@ QString junctionText(const QJsonValue& value, const QString& name) {
                          : to.value(QStringLiteral("face")).toBool() ? QObject::tr(", to a face of %1").arg(toWall)
                                                                      : QObject::tr(", to %1's side").arg(toWall);
   const QString run = toWall.isEmpty() ? QString()
-                                       : QObject::tr(", %1 mm").arg(junction.value(QStringLiteral("run")).toDouble(), 0, 'f', 0);
+                                       : QObject::tr(", %1").arg(shownLength(junction.value(QStringLiteral("run")).toDouble(), 'f', 0));
   // On another body's face (mitcad#524): where its base is.
   const QJsonObject base = junction.value(QStringLiteral("base")).toObject();
   const double z = base.value(QStringLiteral("z")).toDouble();
   const QString baseText = str(base, "on") == QStringLiteral("floor")
-                               ? QObject::tr(", base on %1's top (z %2 mm)").arg(str(base, "body")).arg(z, 0, 'f', 0)
+                               ? QObject::tr(", base on %1's top (z %2)").arg(str(base, "body")).arg(shownLength(z, 'f', 0))
                            : str(base, "on") == QStringLiteral("face")
-                               ? QObject::tr(", base at the face's bottom edge (z %1 mm)").arg(z, 0, 'f', 0)
-                               : QObject::tr(", base at z %1 mm").arg(z, 0, 'f', 0);
+                               ? QObject::tr(", base at the face's bottom edge (z %1)").arg(shownLength(z, 'f', 0))
+                               : QObject::tr(", base at z %1").arg(shownLength(z, 'f', 0));
   if (kind == QStringLiteral("face")) {
     return QObject::tr("%1: from a face of %2, %3%4%5%6").arg(name, wall, place, toText, run, baseText);
   }
@@ -4544,7 +4544,7 @@ QString autoEndText(const QJsonObject& fields, const QJsonObject& answer) {
   const double length = junction.contains(QStringLiteral("length")) ? junction.value(QStringLiteral("length")).toDouble()
                         : worked.isDouble()                         ? worked.toDouble()
                                                                     : kNaN;
-  const QString mm = std::isfinite(length) ? QObject::tr("%1 mm").arg(length, 0, 'f', 0) : QObject::tr("?");
+  const QString mm = std::isfinite(length) ? QObject::tr("%1").arg(shownLength(length, 'f', 0)) : QObject::tr("?");
   const QJsonObject to = junction.value(QStringLiteral("to")).toObject();
   if (to.value(QStringLiteral("auto")).toBool()) {
     const QString met = to.value(QStringLiteral("face")).toBool()
@@ -4568,10 +4568,10 @@ QString splicesText(const QJsonValue& value, QString* logged) {
     const QJsonObject splice = entry.toObject();
     QStringList at;
     for (const QJsonValue& joint : splice.value(QStringLiteral("at")).toArray()) {
-      at << QString::number(joint.toDouble(), 'f', 0);
+      at << shownLengthNumber(joint.toDouble(), 'f', 0);
     }
     const QString role = str(splice, "role");
-    parts << QObject::tr("%1 at %2 mm").arg(role, at.join(QStringLiteral(", ")));
+    parts << QObject::tr("%1 at %2 %3").arg(role, at.join(QStringLiteral(", ")), shownLengthUnitName());
     logParts << QStringLiteral("%1 %2").arg(role, at.join(QStringLiteral(" ")));
     longest = std::max(longest, splice.value(QStringLiteral("longest")).toDouble());
   }
@@ -4581,8 +4581,8 @@ QString splicesText(const QJsonValue& value, QString* logged) {
   if (parts.isEmpty()) {
     return {};
   }
-  return QObject::tr("Spliced over studs, pieces up to %1 mm: %2")
-      .arg(longest, 0, 'f', 0)
+  return QObject::tr("Spliced over studs, pieces up to %1: %2")
+      .arg(shownLength(longest, 'f', 0))
       .arg(parts.join(QStringLiteral("; ")));
 }
 
@@ -4685,7 +4685,7 @@ FramePlacement framePlacement(const Shared& shared, const CommandState& state, c
     if (state.checked(kFrameBlocking)) {
       fields.insert(QStringLiteral("blocking"), 1);
     }
-    result.what = QObject::tr("floor %1 × %2 mm").arg(a, 0, 'f', 0).arg(b, 0, 'f', 0);
+    result.what = QObject::tr("floor %1 × %2").arg(shownLengthNumber(a, 'f', 0)).arg(shownLength(b, 'f', 0));
   } else {
     // A start or end on another wall frame: a corner or a T-junction with
     // it, at its base's height.
@@ -5847,7 +5847,7 @@ CommandDef timberCommand(const SharedPtr& shared, DocumentHost& host) {
     } catch (const std::exception&) {
       // build_place says why.
     }
-    const QString note = QObject::tr("by two points, %1 mm").arg(length, 0, 'f', 1);
+    const QString note = QObject::tr("by two points, %1").arg(shownLength(length, 'f', 1));
     if (!placeNow(*shared, host, role, part, placed.fields, note, state, context)) {
       return false;
     }
@@ -6985,10 +6985,10 @@ CommandDef connectorCommand(const SharedPtr& shared, DocumentHost& host, const C
       // warnings of its embedment and edge distances.
       const QJsonObject size = answer.value(QStringLiteral("size")).toObject();
       if (!size.isEmpty()) {
-        lines << QObject::tr("Size %1 (D%2 × %3 mm)")
+        lines << QObject::tr("Size %1 (D%2 × %3)")
                      .arg(str(size, "config"))
-                     .arg(size.value(QStringLiteral("diameter")).toDouble(), 0, 'g', 3)
-                     .arg(size.value(QStringLiteral("length")).toDouble(), 0, 'g', 4);
+                     .arg(shownLengthNumber(size.value(QStringLiteral("diameter")).toDouble(), 'g', 3))
+                     .arg(shownLength(size.value(QStringLiteral("length")).toDouble(), 'g', 4));
       }
       for (const QString& warning : warningsOf(answer)) {
         lines << QStringLiteral("<span style=\"color: %1\">%2</span>")
@@ -7709,7 +7709,7 @@ CommandDef lengthCommand(DocumentHost& host, const CommandContext& context) {
     const BuildPart& part = parts.first();
     QStringList lines{QStringLiteral("<b>%1</b>").arg(part.shownName().toHtmlEscaped())};
     if (std::isfinite(part.length)) {
-      lines << QObject::tr("Length %1 mm").arg(part.length, 0, 'f', 1);
+      lines << QObject::tr("Length %1").arg(shownLength(part.length, 'f', 1));
     }
     // In parallel (mitcad#2201): the target's length or a number.
     const QJsonObject parallel = part.raw.value(kParallel).toObject();
@@ -7727,7 +7727,7 @@ CommandDef lengthCommand(DocumentHost& host, const CommandContext& context) {
       // A length to a face's offset past it (mitcad#1630).
       const double add = part.bound.value(QStringLiteral("add")).toDouble();
       if (str(part.bound, "mode") == kToFace && std::abs(add) > 1e-9) {
-        lines << QObject::tr("Offset %1 mm").arg(add, 0, 'f', 1);
+        lines << QObject::tr("Offset %1").arg(shownLength(add, 'f', 1));
       }
       if (const std::optional<SelectionItem> target = build::itemOfTarget(to, model)) {
         result.highlights.append(*target);
@@ -8195,9 +8195,9 @@ CommandDef endsCommand(DocumentHost& host, const CommandContext& context) {
                                         std::pair<QString, const char*>(other, "other_lengthen")}) {
           const double by = meets.value(QLatin1String(key)).toDouble();
           if (std::abs(by) > 1e-6) {
-            lines << (by > 0.0 ? QObject::tr("%1: %2 mm longer") : QObject::tr("%1: %2 mm shorter"))
+            lines << (by > 0.0 ? QObject::tr("%1: %2 longer") : QObject::tr("%1: %2 shorter"))
                          .arg(name.toHtmlEscaped())
-                         .arg(std::abs(by), 0, 'f', 1);
+                         .arg(shownLength(std::abs(by), 'f', 1));
           }
         }
       } else {

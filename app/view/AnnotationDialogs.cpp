@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "AnnotationDialogs.hpp"
+#include "../framework/LengthSpinBox.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <algorithm>
 #include <array>
@@ -408,11 +410,11 @@ struct FrameFields {
           QStringLiteral("%1  %2").arg(c.value(QStringLiteral("symbol")).toString(), characteristicName(key)), key);
     }
     form->addRow(QObject::tr("C&haracteristic:"), characteristic);
-    width = new QDoubleSpinBox(parent);
-    width->setDecimals(4);
+    auto* length = new LengthSpinBox(parent); // PureCAD: in the design's unit
+    length->setLengthDecimals(4);
+    width = length;
     width->setRange(0.0, 1000.0);
     width->setSingleStep(0.01);
-    width->setSuffix(QObject::tr(" mm"));
     width->setValue(0.05);
     form->addRow(QObject::tr("&Tolerance:"), width);
     diameter = new QCheckBox(QObject::tr("C&ylindrical zone (Ø)"), parent);
@@ -644,7 +646,7 @@ std::optional<QJsonValue> askAnnotationTextHeight(QWidget* parent, const QJsonOb
   auto* form = new QFormLayout;
   layout->addLayout(form);
   const double automatic = current.value(QStringLiteral("automatic")).toDouble();
-  const QString autoText = QObject::tr("Auto (%1 mm)").arg(QString::number(automatic));
+  const QString autoText = QObject::tr("Auto (%1)").arg(shownLength(QString::number(automatic)));
   auto* height = new QComboBox(&dialog);
   height->setEditable(true);
   height->addItem(autoText);

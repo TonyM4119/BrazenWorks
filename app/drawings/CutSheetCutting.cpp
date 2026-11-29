@@ -6,6 +6,8 @@
 // apart from its own file. The model works the paths out
 // (core/model-api/src/cut_sheets/cutting.rs); this file asks and shows.
 #include "DrawingWorkspace.hpp"
+#include "../framework/LengthSpinBox.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <exception>
 
@@ -55,9 +57,9 @@ QString readyText(const QJsonObject& cutting) {
   const double seconds = cutting.value(QStringLiteral("arc_time")).toDouble();
   // Two counts: each its own text with its plural, put into a whole
   // sentence (docs/ui-conventions.md, rule 12).
-  return DrawingWorkspace::tr("Ready to cut: %1 (%2), %3 mm cut, the arc on for %4 s.")
+  return DrawingWorkspace::tr("Ready to cut: %1 (%2), %3 cut, the arc on for %4 s.")
       .arg(DrawingWorkspace::tr("%n loop(s)", nullptr, cuts), DrawingWorkspace::tr("%n hole(s)", nullptr, holes))
-      .arg(length, 0, 'f', 0)
+      .arg(shownLength(length, 'f', 0))
       .arg(seconds, 0, 'f', 0);
 }
 
@@ -70,11 +72,10 @@ void DrawingWorkspace::nestParts() {
   QDialog dialog(this);
   dialog.setWindowTitle(tr("Nest Components"));
   auto* form = new QFormLayout(&dialog);
-  auto* gap = new QDoubleSpinBox;
+  auto* gap = new LengthSpinBox; // PureCAD: in the design's unit
   gap->setObjectName(QStringLiteral("cutSheetNestGap"));
   gap->setRange(0.0, 1000.0);
-  gap->setDecimals(1);
-  gap->setSuffix(QStringLiteral(" mm"));
+  gap->setLengthDecimals(1);
   gap->setValue(QSettings().value(QString::fromLatin1(kNestGapKey), 5.0).toDouble());
   gap->setToolTip(tr("The room between the components and from the sheet's edges"));
   form->addRow(tr("&Spacing"), gap);
@@ -104,7 +105,7 @@ void DrawingWorkspace::nestParts() {
   // A warning (a component that does not fit) is shown as the sheet is
   // drawn again.
   if (warnings == 0) {
-    setStatus(tr("Components nested %1 mm apart.").arg(gap->value()), false);
+    setStatus(tr("Components nested %1 apart.").arg(shownLength(gap->value())), false);
   }
 }
 
@@ -144,7 +145,7 @@ void DrawingWorkspace::showCutting(const QJsonObject& answer) {
 }
 
 void DrawingWorkspace::addCuttingRows() {
-  m_form->addRow(tr("Kerf"), new QLabel(tr("%1 mm").arg(m_answer.value(QStringLiteral("kerf")).toDouble())));
+  m_form->addRow(tr("Kerf"), new QLabel(tr("%1").arg(shownLength(m_answer.value(QStringLiteral("kerf")).toDouble()))));
   // With Show Cutting Paths on, whether the layout can be cut.
   const QJsonObject cutting = m_answer.value(QStringLiteral("cutting_paths")).toObject();
   if (m_cuttingPaths && !cutting.isEmpty()) {

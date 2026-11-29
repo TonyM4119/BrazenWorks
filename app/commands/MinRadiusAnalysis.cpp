@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "MinRadiusAnalysis.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <cmath>
 
@@ -52,8 +53,8 @@ QString smallestText(const QJsonObject& entry) {
 // The faces under the limit of an entry: "1 face, 62.8 mm²".
 QString underText(const QJsonObject& entry) {
   const int count = entry.value(QStringLiteral("under_count")).toInt();
-  return QObject::tr("%n face(s), %1 mm²", nullptr, count)
-      .arg(fixed(entry.value(QStringLiteral("under_area")).toDouble(), 1));
+  return QObject::tr("%n face(s), %1", nullptr, count)
+      .arg(shownArea(fixed(entry.value(QStringLiteral("under_area")).toDouble(), 1), 'g', 6, QString::fromUtf8("mm²")));
 }
 
 } // namespace
@@ -121,7 +122,7 @@ QString minRadiusAnalysisText(const QJsonObject& answer, const BodyNames& name, 
   if (hasLimit) {
     parts << QStringLiteral("<span style='color:%1'>&#9632;</span> %2")
                  .arg(color.name(),
-                      QObject::tr("Radius under %1 mm: %2").arg(plain(limit.toDouble()), underText(answer)));
+                      QObject::tr("Radius under %1: %2").arg(shownLength(plain(limit.toDouble())), underText(answer)));
   }
   const QJsonArray bodies = answer.value(QStringLiteral("bodies")).toArray();
   if (bodies.size() > 1) {

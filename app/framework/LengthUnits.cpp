@@ -211,3 +211,101 @@ QString coordinateInUnit(double millimetres, const QString& unit) {
 }
 
 } // namespace mitcad
+
+namespace mitcad {
+
+namespace {
+QString& shownUnit() {
+  static QString unit = QStringLiteral("mm");
+  return unit;
+}
+bool shownInMm() {
+  return shownUnit() == QLatin1String("mm") || !knownUnit(shownUnit());
+}
+} // namespace
+
+void setShownLengthUnit(const QString& unit) { shownUnit() = unit.isEmpty() ? QStringLiteral("mm") : unit; }
+
+QString shownLengthUnit() { return shownUnit(); }
+
+QString shownLength(double millimetres, char format, int precision) {
+  if (shownInMm()) {
+    return QString::number(millimetres, format, precision) + QStringLiteral(" mm");
+  }
+  return lengthInUnit(millimetres, shownUnit());
+}
+
+QString shownArea(double squareMillimetres, char format, int precision, const QString& mmSuffix) {
+  if (shownInMm()) {
+    return QString::number(squareMillimetres, format, precision) + QLatin1Char(' ') + mmSuffix;
+  }
+  return areaInUnit(squareMillimetres, shownUnit());
+}
+
+QString shownVolume(double cubicMillimetres, char format, int precision, const QString& mmSuffix) {
+  if (shownInMm()) {
+    return QString::number(cubicMillimetres, format, precision) + QLatin1Char(' ') + mmSuffix;
+  }
+  return volumeInUnit(cubicMillimetres, shownUnit());
+}
+
+QString shownLength(const QString& millimetres) {
+  bool ok = false;
+  const double value = millimetres.toDouble(&ok);
+  if (shownInMm() || !ok) {
+    return millimetres + QStringLiteral(" mm");
+  }
+  return lengthInUnit(value, shownUnit());
+}
+
+QString shownArea(const QString& squareMillimetres, char, int, const QString& mmSuffix) {
+  bool ok = false;
+  const double value = squareMillimetres.toDouble(&ok);
+  if (shownInMm() || !ok) {
+    return squareMillimetres + QLatin1Char(' ') + mmSuffix;
+  }
+  return areaInUnit(value, shownUnit());
+}
+
+QString shownVolume(const QString& cubicMillimetres, char, int, const QString& mmSuffix) {
+  bool ok = false;
+  const double value = cubicMillimetres.toDouble(&ok);
+  if (shownInMm() || !ok) {
+    return cubicMillimetres + QLatin1Char(' ') + mmSuffix;
+  }
+  return volumeInUnit(value, shownUnit());
+}
+
+QString shownLengthNumber(double millimetres, char format, int precision) {
+  if (shownInMm()) {
+    return QString::number(millimetres, format, precision);
+  }
+  return coordinateInUnit(millimetres, shownUnit());
+}
+
+QString shownLengthsInText(const QString& text) {
+  if (shownInMm() || !text.contains(QStringLiteral("mm"))) {
+    return text;
+  }
+  static const QRegularExpression length(
+      QStringLiteral(R"((?<![\w.])([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?) ?mm(²|³|\^2|\^3|2(?!\d)|3(?!\d))?(?![A-Za-z]))"));
+  QString out;
+  qsizetype from = 0;
+  for (QRegularExpressionMatchIterator it = length.globalMatch(text); it.hasNext();) {
+    const QRegularExpressionMatch match = it.next();
+    out += text.mid(from, match.capturedStart() - from);
+    const double value = match.captured(1).toDouble();
+    const QString power = match.captured(2);
+    out += power.isEmpty()                                                          ? lengthInUnit(value, shownUnit())
+           : power == QStringLiteral("²") || power == QStringLiteral("^2") || power == QStringLiteral("2")
+               ? areaInUnit(value, shownUnit())
+               : volumeInUnit(value, shownUnit());
+    from = match.capturedEnd();
+  }
+  out += text.mid(from);
+  return out;
+}
+
+QString shownLengthUnitName() { return shownInMm() ? QStringLiteral("mm") : unitName(shownUnit()); }
+
+} // namespace mitcad

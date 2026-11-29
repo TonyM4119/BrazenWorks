@@ -4,6 +4,7 @@
 // narrow gaps between bodies (mitcad#1519) with the smallest one's marker
 // and label, and the legend.
 #include "PrintOverlay.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <algorithm>
 #include <array>
@@ -903,7 +904,7 @@ bool OcctViewer::deviationToolTip(const QPoint& at, const QPoint& global) {
   }
   const double d = m_deviationDistances[*found];
   const QString side = d > 0.0 ? tr("outside") : d < 0.0 ? tr("inside") : tr("on the faces");
-  const QString tip = tr("Distance %1 mm (%2)").arg(QString::number(std::abs(d), 'f', 3), side);
+  const QString tip = tr("Distance %1 (%2)").arg(shownLength(std::abs(d), 'f', 3), side);
   // For UI tests: what the hover says.
   qDebug().noquote() << QStringLiteral("Deviation hover: %1").arg(tip);
   QToolTip::showText(global, tip, this);

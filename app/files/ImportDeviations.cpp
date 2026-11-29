@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "ImportDeviations.hpp"
+#include "../framework/LengthUnits.hpp"
 #include "framework/ModelMessages.hpp"
 
 #include <QAbstractItemView>
@@ -175,13 +176,13 @@ QSet<qint64> askDeviations(QWidget* parent, const QString& file, const std::vect
     text(5, mm3(row.fileVolumeChange));
     text(6, QStringLiteral("%1 (%2)").arg(mm3(row.difference), signedPercent(row.relative)));
     text(7, row.largest ? QString::number(*row.largest, 'f', 3) : QStringLiteral("-"),
-         row.fileLargest ? QObject::tr("Its new faces up to %1 mm from the file's; the file's new faces up to %2 mm "
-                                       "from its result")
-                               .arg(row.largest.value_or(0.0), 0, 'f', 3)
-                               .arg(*row.fileLargest, 0, 'f', 3)
+         row.fileLargest ? QObject::tr("Its new faces up to %1 from the file's; the file's new faces up to %2 from its result"
+                                       )
+                               .arg(shownLength(row.largest.value_or(0.0), 'f', 3))
+                               .arg(shownLength(*row.fileLargest, 'f', 3))
                          : QString());
     text(8, percent(row.beyond),
-         QObject::tr("The share of its new faces' area farther than %1 mm from the file's").arg(row.tolerance));
+         QObject::tr("The share of its new faces' area farther than %1 from the file's").arg(shownLength(row.tolerance)));
     text(9, QStringLiteral("%1 / %2").arg(mm3(row.bodyVolume), mm3(row.storedBodyVolume)));
   }
   table->resizeColumnsToContents();

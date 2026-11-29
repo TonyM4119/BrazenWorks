@@ -4136,7 +4136,9 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                         edit.require_needed(before)?;
                     }
                     let scaled = match first {
-                        Some(measured) => edit.scale_to_dimension_about(id, measured, !scale_about_middle)?,
+                        Some(measured) => {
+                            edit.scale_to_dimension_about(id, measured, !scale_about_middle)?
+                        }
                         None => None,
                     };
                     if let Some(factor) = scaled {
@@ -4806,7 +4808,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                 | C::InsertBlock { .. }
                 | C::ExplodeBlock { .. }
                 | C::AutoConstrain { .. }
-            | C::SpunProfile { .. }
+                | C::SpunProfile { .. }
                 | C::RedefinePlane(_)
                 | C::ExplodeText { .. }
                 | C::ImportPoints { .. } => {

@@ -132,6 +132,7 @@
 #include "framework/PlaceWatcher.hpp"
 #include "view/MeasurementDrawing.hpp"
 #include "framework/Icons.hpp"
+#include "framework/LengthUnits.hpp"
 #include "framework/Json.hpp"
 #include "framework/CacheDiagnostics.hpp"
 #include "framework/ModelShapes.hpp"
@@ -939,6 +940,7 @@ MainWindow::MainWindow(bool demo, QWidget* parent, bool nativeUi)
     connect(manager, &WindowManager::activeWindowChanged, m_spaceMouse, [this](MainWindow* active) {
       if (active == this) {
         m_spaceMouse->activate();
+        setShownLengthUnit(m_snapshot.lengthUnit); // PureCAD: its unit in messages
       }
     });
   }
@@ -5473,6 +5475,10 @@ void MainWindow::refreshScene() {
   try {
     m_snapshot = DocumentSnapshot::read(*this);
     snapshotRead = true;
+    // PureCAD: messages and notes write lengths in this design's unit
+    // (framework/LengthUnits.hpp), from the design that refreshed last
+    // and the one made active.
+    setShownLengthUnit(m_snapshot.lengthUnit);
   } catch (const std::exception& e) {
     qWarning().noquote() << "Document structure not read:" << errorText(e);
   }

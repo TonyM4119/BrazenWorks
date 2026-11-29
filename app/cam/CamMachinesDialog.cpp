@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Machines and Tools… (mitcad#1013; CamMachinesDialog.hpp).
 #include "CamMachinesDialog.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <algorithm>
 #include <array>
@@ -484,8 +485,8 @@ std::optional<QJsonObject> askTool(QWidget* parent, const QJsonObject& tool, int
       approachAngle->setPlaceholderText(plain(numberOf(kept, "approach_angle")));
       const QJsonObject code = answer.value(QStringLiteral("insert")).toObject();
       if (!code.isEmpty()) {
-        noseRadius->setPlaceholderText(CamMachinesDialog::tr("%1 mm from the insert code")
-                                           .arg(plain(numberOf(code, "nose_radius"))));
+        noseRadius->setPlaceholderText(CamMachinesDialog::tr("%1 from the insert code")
+                                           .arg(shownLength(plain(numberOf(code, "nose_radius")))));
       }
       backAngle->setText(CamMachinesDialog::tr("%1°").arg(plain(numberOf(answer, "back_angle"))));
       picture->setOutline(answer.value(QStringLiteral("outline")).toObject());

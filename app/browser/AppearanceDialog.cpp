@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "AppearanceDialog.hpp"
+#include "../framework/LengthSpinBox.hpp"
 #include "framework/ModelMessages.hpp"
 
 #include <algorithm>
@@ -208,10 +209,9 @@ AppearanceDialog::AppearanceDialog(DocumentHost& host, QWidget* parent) : QDialo
   pathRow->addWidget(m_textureRemove);
   form->addRow(tr("Image"), pathRow);
   const auto sizeBox = [] {
-    auto* box = new QDoubleSpinBox;
+    auto* box = new LengthSpinBox; // PureCAD: in the design's unit
     box->setRange(0.01, 100000.0);
-    box->setDecimals(2);
-    box->setSuffix(QStringLiteral(" mm"));
+    box->setLengthDecimals(2);
     box->setKeyboardTracking(false);
     return box;
   };
