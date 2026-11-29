@@ -1214,7 +1214,7 @@ CommandDef sectionCommand() {
         shown.log = warning;
         return;
       }
-      shown.text = QObject::tr("Section area: %1 mm²<br>Outline length: %2 mm").arg(n(area), n(length));
+      shown.text = QObject::tr("Section area: %1<br>Outline length: %2").arg(shownArea(n(area)), shownLength(n(length)));
       shown.log = QStringLiteral("area %1, length %2").arg(n(area), n(length));
     };
     return result;

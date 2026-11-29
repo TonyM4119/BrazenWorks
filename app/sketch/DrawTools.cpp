@@ -17,6 +17,7 @@
 #include <QtLogging>
 
 #include "LineArcs.hpp"
+#include "../framework/LengthUnits.hpp"
 #include "SketchController.hpp"
 #include "SketchTool.hpp"
 #include "TextCommands.hpp"
@@ -68,7 +69,11 @@ namespace {
 bool dimensionNewShapes() {
   return QSettings().value(QStringLiteral("sketchPrefs/dimensionNewShapes"), false).toBool();
 }
-QString drawnSize(double millimetres) { return QString::number(millimetres, 'g', 10) + QStringLiteral(" mm"); }
+// PureCAD: written in the design's unit, exactly (0.5 in, not 12.7 mm).
+QString drawnSize(double millimetres) {
+  const QString unit = shownLengthUnitName();
+  return QString::number(millimetres / lengthUnitSize(unit), 'g', 10) + QLatin1Char(' ') + unit;
+}
 
 // PureCAD: Preferences › Sketch › Place from the sketch origin: a new
 // shape's first point dimensioned across and up from the sketch's origin.

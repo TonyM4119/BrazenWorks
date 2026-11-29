@@ -1005,9 +1005,8 @@ QString jointTooltip(const DocumentSnapshot& snapshot, const DocumentSnapshot::F
   for (auto it = values.begin(); it != values.end(); ++it) {
     const bool turn = it.key().startsWith(QLatin1Char('r'));
     const double value = turn ? it.value().toDouble() * 57.29577951308232 : it.value().toDouble();
-    parts << QStringLiteral("%1 %2 %3")
-                 .arg(it.key(), QString::number(std::round(value * 1e4) / 1e4, 'g', 10),
-                      turn ? QStringLiteral("deg") : QStringLiteral("mm"));
+    parts << (turn ? QStringLiteral("%1 %2 deg").arg(it.key(), QString::number(std::round(value * 1e4) / 1e4, 'g', 10))
+                   : QStringLiteral("%1 %2").arg(it.key(), shownLength(std::round(value * 1e4) / 1e4, 'g', 10)));
   }
   const QString message = mitcad::modelMessage(joint.value(QStringLiteral("message")).toString());
   if (!message.isEmpty()) {
@@ -3410,17 +3409,17 @@ void BrowserPanel::addSheetRows(QTreeWidgetItem* bodyRow, const DocumentSnapshot
     const QJsonObject approximation = pattern.value(QStringLiteral("approximation")).toObject();
     const QString shownValid =
         approximation.isEmpty()
-            ? tr("Flat Pattern of %1: %2 mm2, %n bend(s); the light bulb shows it flat", nullptr,
+            ? tr("Flat Pattern of %1: %2, %n bend(s); the light bulb shows it flat", nullptr,
                  pattern.value(QStringLiteral("bends")).toInt())
                   .arg(body.name)
-                  .arg(pattern.value(QStringLiteral("area")).toDouble(), 0, 'f', 2)
-            : tr("Flat Pattern of %1: %2 mm2, approximate: %n triangle(s), lengths along its edges within %3 mm "
-                 "and across it within %4 mm of the faces'; the light bulb shows it flat",
+                  .arg(shownArea(pattern.value(QStringLiteral("area")).toDouble(), 'f', 2, QString::fromUtf8("mm2")))
+            : tr("Flat Pattern of %1: %2, approximate: %n triangle(s), lengths along its edges within %3 and across it within %4 of the faces'; the light bulb shows it flat"
+                 ,
                  nullptr, approximation.value(QStringLiteral("triangles")).toInt())
                   .arg(body.name)
-                  .arg(pattern.value(QStringLiteral("area")).toDouble(), 0, 'f', 2)
-                  .arg(approximation.value(QStringLiteral("edges")).toDouble(), 0, 'f', 3)
-                  .arg(approximation.value(QStringLiteral("across")).toDouble(), 0, 'f', 3);
+                  .arg(shownArea(pattern.value(QStringLiteral("area")).toDouble(), 'f', 2, QString::fromUtf8("mm2")))
+                  .arg(shownLength(approximation.value(QStringLiteral("edges")).toDouble(), 'f', 3))
+                  .arg(shownLength(approximation.value(QStringLiteral("across")).toDouble(), 'f', 3));
     QTreeWidgetItem* flatRow =
         addRow(bodyRow, item, QStringLiteral("flat-pattern"), valid ? shownValid : notValid);
     if (!valid) {
@@ -3898,9 +3897,9 @@ void BrowserPanel::rebuild(const DocumentSnapshot& snapshot, bool originShown) {
       const QString error = mitcad::modelMessage(image.value(QStringLiteral("error")).toString());
       const QJsonArray size = image.value(QStringLiteral("size")).toArray();
       const QString file = image.value(QStringLiteral("file_name")).toString();
-      const QString about = tr("%1 × %2 mm")
-                                .arg(QString::number(size.at(0).toDouble(), 'f', 1),
-                                     QString::number(size.at(1).toDouble(), 'f', 1));
+      const QString about = tr("%1 × %2")
+                                .arg(shownLengthNumber(size.at(0).toDouble(), 'f', 1),
+                                     shownLength(size.at(1).toDouble(), 'f', 1));
       const QString tooltip = !error.isEmpty() ? QStringLiteral("%1: %2").arg(row.name, error)
                               : file.isEmpty() ? QStringLiteral("%1: %2").arg(row.name, about)
                                                : QStringLiteral("%1: %2, %3").arg(row.name, file, about);
@@ -3966,9 +3965,9 @@ void BrowserPanel::rebuild(const DocumentSnapshot& snapshot, bool originShown) {
       row.hasEye = true;
       const QString error = mitcad::modelMessage(decal.value(QStringLiteral("error")).toString());
       const QString file = decal.value(QStringLiteral("file_name")).toString();
-      const QString about = tr("%1 × %2 mm")
-                                .arg(QString::number(decal.value(QStringLiteral("width")).toDouble(), 'f', 1),
-                                     QString::number(decal.value(QStringLiteral("height")).toDouble(), 'f', 1));
+      const QString about = tr("%1 × %2")
+                                .arg(shownLengthNumber(decal.value(QStringLiteral("width")).toDouble(), 'f', 1),
+                                     shownLength(decal.value(QStringLiteral("height")).toDouble(), 'f', 1));
       const QString tooltip = !error.isEmpty() ? QStringLiteral("%1: %2").arg(row.name, error)
                               : file.isEmpty() ? QStringLiteral("%1: %2").arg(row.name, about)
                                                : QStringLiteral("%1: %2, %3").arg(row.name, file, about);

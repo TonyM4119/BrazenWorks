@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "PrintAnalysis.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -126,8 +127,8 @@ QString thinnestText(const QJsonObject& entry) {
 void describe(const QJsonObject& overhang, const QJsonObject& thickness, bool overhangs, bool walls,
               QStringList& lines) {
   if (overhangs) {
-    lines << QObject::tr("Overhang: %1 mm² (%2 %)")
-                 .arg(fixed(overhang.value(QStringLiteral("overhang_area")).toDouble(), 1),
+    lines << QObject::tr("Overhang: %1 (%2 %)")
+                 .arg(shownArea(fixed(overhang.value(QStringLiteral("overhang_area")).toDouble(), 1)),
                       fixed(sharePercent(overhang), 1));
   }
   if (walls) {
@@ -176,7 +177,7 @@ void describeGaps(const QJsonObject& answer, const BodyNames& name, QStringList&
       lines << QObject::tr("%1 pairs of touching bodies could not be checked.").arg(unmeasured);
     }
   };
-  lines << QObject::tr("<b>Narrow gaps</b> (under %1 mm)").arg(gap);
+  lines << QObject::tr("<b>Narrow gaps</b> (under %1)").arg(shownLength(gap));
   if (pairs.isEmpty()) {
     lines << (unmeasured > 0 ? QObject::tr("None found.")
                              : QObject::tr("None: no bodies are closer than the gap where they do not touch."));
@@ -587,13 +588,13 @@ PrintOverlay printOverlayOf(const QJsonObject& json, const QColor& overhangColor
   const QJsonObject thin = json.value(QStringLiteral("thin_wall")).toObject();
   if (!thin.isEmpty()) {
     flatten(thin.value(QStringLiteral("parts")), overlay.thin);
-    overlay.legend.emplace_back(thinColor, QObject::tr("Thin wall, under %1 mm")
-                                               .arg(plain(thin.value(QStringLiteral("minimum")).toDouble())));
+    overlay.legend.emplace_back(thinColor, QObject::tr("Thin wall, under %1")
+                                               .arg(shownLength(plain(thin.value(QStringLiteral("minimum")).toDouble()))));
     const QJsonArray at = thin.value(QStringLiteral("at")).toArray();
     if (thin.value(QStringLiteral("thinnest")).isDouble() && at.size() == 3) {
       overlay.thinnest = std::array<double, 3>{at.at(0).toDouble(), at.at(1).toDouble(), at.at(2).toDouble()};
       overlay.thinnestLabel =
-          QObject::tr("Thinnest %1 mm").arg(fixed(thin.value(QStringLiteral("thinnest")).toDouble(), 2));
+          QObject::tr("Thinnest %1").arg(shownLength(fixed(thin.value(QStringLiteral("thinnest")).toDouble(), 2)));
     }
   }
   const QJsonObject gaps = json.value(QStringLiteral("min_gap")).toObject();
@@ -607,8 +608,8 @@ PrintOverlay printOverlayOf(const QJsonObject& json, const QColor& overhangColor
         overlay.gaps.push_back(static_cast<float>(coordinate.toDouble()));
       }
     }
-    overlay.legend.emplace_back(gapColor, QObject::tr("Narrow gap, under %1 mm")
-                                              .arg(plain(gaps.value(QStringLiteral("gap")).toDouble())));
+    overlay.legend.emplace_back(gapColor, QObject::tr("Narrow gap, under %1")
+                                              .arg(shownLength(plain(gaps.value(QStringLiteral("gap")).toDouble()))));
     // The answer's pairs come the closest first.
     const QJsonArray all = gaps.value(QStringLiteral("pairs")).toArray();
     const QJsonArray first = all.isEmpty() ? QJsonArray() : all.at(0).toArray();
@@ -617,7 +618,7 @@ PrintOverlay printOverlayOf(const QJsonObject& json, const QColor& overhangColor
                                                 (first.at(1).toDouble() + first.at(4).toDouble()) / 2.0,
                                                 (first.at(2).toDouble() + first.at(5).toDouble()) / 2.0};
       overlay.narrowestLabel =
-          QObject::tr("Gap %1 mm").arg(fixed(gaps.value(QStringLiteral("closest")).toDouble(), 2));
+          QObject::tr("Gap %1").arg(shownLength(fixed(gaps.value(QStringLiteral("closest")).toDouble(), 2)));
     }
   }
   // Draft Analysis (mitcad#2166): its three classes with their legend.
@@ -661,12 +662,12 @@ PrintOverlay printOverlayOf(const QJsonObject& json, const QColor& overhangColor
     const QString within = fixed(tolerance, 3);
     const QString reach = fixed(limit, 3);
     if (isSigned) {
-      overlay.legend.emplace_back(deviationColors[0], QObject::tr("Inside the material, to −%1 mm").arg(reach));
+      overlay.legend.emplace_back(deviationColors[0], QObject::tr("Inside the material, to −%1").arg(shownLength(reach)));
     }
-    overlay.legend.emplace_back(deviationColors[1], QObject::tr("Within ±%1 mm").arg(within));
+    overlay.legend.emplace_back(deviationColors[1], QObject::tr("Within ±%1").arg(shownLength(within)));
     overlay.legend.emplace_back(deviationColors[2], isSigned
-                                                        ? QObject::tr("Outside the material, to +%1 mm").arg(reach)
-                                                        : QObject::tr("Away from the faces, to %1 mm").arg(reach));
+                                                        ? QObject::tr("Outside the material, to +%1").arg(shownLength(reach))
+                                                        : QObject::tr("Away from the faces, to %1").arg(shownLength(reach)));
     // How many of the cloud's points were measured, when not all were
     // (mitcad#2265): the window draws the others dimmed.
     const int total = deviation.value(QStringLiteral("count")).toInt();
@@ -680,8 +681,8 @@ PrintOverlay printOverlayOf(const QJsonObject& json, const QColor& overhangColor
     if (farthest.size() == 3) {
       overlay.thinnest =
           std::array<double, 3>{farthest.at(0).toDouble(), farthest.at(1).toDouble(), farthest.at(2).toDouble()};
-      overlay.thinnestLabel = QObject::tr("Farthest %1 mm")
-                                  .arg(fixed(deviation.value(QStringLiteral("farthest_distance")).toDouble(), 3));
+      overlay.thinnestLabel = QObject::tr("Farthest %1")
+                                  .arg(shownLength(fixed(deviation.value(QStringLiteral("farthest_distance")).toDouble(), 3)));
     }
   }
   // Minimum Radius (mitcad#2518, MinRadiusAnalysis.hpp): the smallest
@@ -693,7 +694,7 @@ PrintOverlay printOverlayOf(const QJsonObject& json, const QColor& overhangColor
     if (radius.value(QStringLiteral("smallest")).isDouble() && at.size() == 3) {
       overlay.thinnest = std::array<double, 3>{at.at(0).toDouble(), at.at(1).toDouble(), at.at(2).toDouble()};
       overlay.thinnestLabel =
-          QObject::tr("Smallest radius %1 mm").arg(fixed(radius.value(QStringLiteral("smallest")).toDouble(), 2));
+          QObject::tr("Smallest radius %1").arg(shownLength(fixed(radius.value(QStringLiteral("smallest")).toDouble(), 2)));
       overlay.legend.emplace_back(thinColor, overlay.thinnestLabel);
     } else {
       overlay.legend.emplace_back(thinColor, QObject::tr("No face bends"));
@@ -701,7 +702,7 @@ PrintOverlay printOverlayOf(const QJsonObject& json, const QColor& overhangColor
     const double limit = radius.value(QStringLiteral("limit")).toDouble();
     if (limit > 0.0) {
       flatten(radius.value(QStringLiteral("parts")), overlay.thin);
-      overlay.legend.emplace_back(thinColor, QObject::tr("Radius under %1 mm").arg(plain(limit)));
+      overlay.legend.emplace_back(thinColor, QObject::tr("Radius under %1").arg(shownLength(plain(limit))));
     }
   }
   // Minimum Distance (mitcad#2519): the line between the closest points,
@@ -720,12 +721,12 @@ PrintOverlay printOverlayOf(const QJsonObject& json, const QColor& overhangColor
                                               (line.at(1).toDouble() + line.at(4).toDouble()) / 2.0,
                                               (line.at(2).toDouble() + line.at(5).toDouble()) / 2.0};
     overlay.narrowestLabel =
-        QObject::tr("%1 mm").arg(fixed(distance.value(QStringLiteral("distance")).toDouble(), 2));
+        QObject::tr("%1").arg(shownLength(fixed(distance.value(QStringLiteral("distance")).toDouble(), 2)));
     const QJsonValue clearance = distance.value(QStringLiteral("clearance"));
     const QString words =
         !clearance.isDouble() ? QObject::tr("Minimum distance")
-        : within              ? QObject::tr("Closer than the clearance, %1 mm").arg(plain(clearance.toDouble()))
-                              : QObject::tr("Minimum distance, clear of %1 mm").arg(plain(clearance.toDouble()));
+        : within              ? QObject::tr("Closer than the clearance, %1").arg(shownLength(plain(clearance.toDouble())))
+                              : QObject::tr("Minimum distance, clear of %1").arg(shownLength(plain(clearance.toDouble())));
     overlay.legend.emplace_back(overlay.gapColor, words);
   }
   return overlay;

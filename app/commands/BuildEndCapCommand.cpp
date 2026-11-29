@@ -9,6 +9,7 @@
 // end's face); the plates are previewed from `build_end_caps`, and a
 // refusal is said in words with the member it is about painted.
 #include "BuildEndCapCommand.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <cmath>
 #include <exception>
@@ -305,10 +306,10 @@ CommandDef buildEndCapCommand(DocumentHost& host, const CommandContext& context)
       const QString component = str(plate, "component");
       const QString end = str(plate, "end");
       const QString plateText = plate.value(QStringLiteral("disc")).toBool()
-                                    ? QObject::tr("a disc of Ø%1 mm").arg(cmd::number(std::round(width * 100.0) / 100.0))
-                                    : QObject::tr("a plate of %1 × %2 mm")
-                                          .arg(cmd::number(std::round(width * 100.0) / 100.0),
-                                               cmd::number(std::round(height * 100.0) / 100.0));
+                                    ? QObject::tr("a disc of Ø%1").arg(shownLength(cmd::number(std::round(width * 100.0) / 100.0)))
+                                    : QObject::tr("a plate of %1 × %2")
+                                          .arg(shownLengthNumber(std::round(width * 100.0) / 100.0),
+                                               shownLength(cmd::number(std::round(height * 100.0) / 100.0)));
       QString line = QObject::tr("%1, end %2: %3")
                          .arg(cmd::componentName(component, model).toHtmlEscaped(), end.toUpper(), plateText);
       if (!plate.value(QStringLiteral("cap")).isNull()) {

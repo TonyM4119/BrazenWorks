@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "Selection.hpp"
+#include "LengthUnits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -157,12 +158,16 @@ QString pickListText(const SelectionItem& item, const DocumentSnapshot& snapshot
 
 QString selectionMeasurementText(const QJsonObject& measured) {
   QStringList lines;
+  // PureCAD: in the design's unit (shownLength & co., LengthUnits.hpp).
   const auto add = [&](const QString& label, const QJsonValue& value, const QString& unit) {
     if (!value.isDouble() || !std::isfinite(value.toDouble())) {
       return;
     }
-    lines << QStringLiteral("%1: <b>%2 %3</b>")
-                 .arg(label.toHtmlEscaped(), QString::number(value.toDouble(), 'g', 6), unit);
+    const double number = value.toDouble();
+    const QString shown = unit == QStringLiteral("mm²")   ? shownArea(number, 'g', 6, unit)
+                          : unit == QStringLiteral("mm³") ? shownVolume(number, 'g', 6, unit)
+                                                          : shownLength(number, 'g', 6);
+    lines << QStringLiteral("%1: <b>%2</b>").arg(label.toHtmlEscaped(), shown);
   };
   add(QCoreApplication::translate("Selection", "Length"), measured.value(QStringLiteral("length")),
       QStringLiteral("mm"));
@@ -720,8 +725,8 @@ SketchItemCard sketchItemCard(const SelectionItem& item, const QJsonObject& sket
     if (value.isDouble() && std::isfinite(value.toDouble())) {
       const bool angle = dimension.value(QStringLiteral("type")).toString() == QStringLiteral("angle");
       const double shown = angle ? value.toDouble() * 180.0 / std::acos(-1.0) : value.toDouble();
-      card.measurements = selectionText("Value: <b>%1 %2</b>")
-                              .arg(QString::number(shown, 'g', 6), angle ? QStringLiteral("°") : QStringLiteral("mm"));
+      card.measurements = angle ? selectionText("Value: <b>%1 %2</b>").arg(QString::number(shown, 'g', 6), QStringLiteral("°"))
+                                : selectionText("Value: <b>%1</b>").arg(shownLength(shown, 'g', 6));
     }
     break;
   }

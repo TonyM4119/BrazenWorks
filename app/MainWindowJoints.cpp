@@ -22,6 +22,7 @@
 //     inside it, for it alone (mitcad#1805: `joint_poses` with its
 //     `occurrence`, the joint solver's frames only).
 #include "MainWindow.hpp"
+#include "framework/LengthUnits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -61,7 +62,7 @@ constexpr int kFrameMs = 40;
 constexpr double kFreeSlide = 25.0;
 
 QString motionValue(bool turn, double value) {
-  return turn ? rounded(value * kDegreesPerRadian) + QStringLiteral(" deg") : rounded(value) + QStringLiteral(" mm");
+  return turn ? rounded(value * kDegreesPerRadian) + QStringLiteral(" deg") : shownLength(rounded(value));
 }
 
 // "A", "A and B", "A, B and C".

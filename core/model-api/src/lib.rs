@@ -3448,7 +3448,11 @@ impl<K: Kernel> DocumentLocal<K> for Document<K> {
                 self.edit_analysis(&name, def, visible)?;
                 json!({})
             }
-            Command::SetAnalysisVisible { name, visible, alone } => {
+            Command::SetAnalysisVisible {
+                name,
+                visible,
+                alone,
+            } => {
                 self.set_analysis_visible_with(&name, visible, alone.unwrap_or(true))?;
                 json!({})
             }

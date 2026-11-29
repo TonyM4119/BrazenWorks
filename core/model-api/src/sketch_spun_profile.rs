@@ -10,12 +10,12 @@ use serde_json::{Value, json};
 use super::ApiError;
 use super::sketch::report_json;
 use mitcad_model::Document;
+use mitcad_model::exchange::MeshTolerance;
 use mitcad_model::features::FeatureDef;
 use mitcad_model::ids::{BodyUid, EntityUid, FeatureUid};
 use mitcad_model::kernel::Kernel;
 use mitcad_model::sketch::EntityKind;
 use mitcad_model::sketch::edit::PointInput;
-use mitcad_model::exchange::MeshTolerance;
 
 /// The axis in the sketch's coordinates: a point on it and its unit
 /// direction.
@@ -36,8 +36,11 @@ fn axis_of<K: Kernel>(
     let output = doc
         .sketch_output(sketch)
         .ok_or_else(|| ApiError("the sketch has no result yet".to_owned()))?;
-    let id = EntityUid::parse_curve(axis)
-        .map_err(|_| ApiError(format!("the axis must be \"x\", \"y\" or a line of the sketch, got {axis}")))?;
+    let id = EntityUid::parse_curve(axis).map_err(|_| {
+        ApiError(format!(
+            "the axis must be \"x\", \"y\" or a line of the sketch, got {axis}"
+        ))
+    })?;
     let entity = def
         .entities
         .iter()
@@ -129,7 +132,9 @@ pub(super) fn spun_profile<K: Kernel>(
             // From the last point of the run along the axis round to its
             // first: the half outline off the axis, its ends on it.
             let n = poly.len();
-            let first_off = (0..n).find(|&i| !on_axis[i] && on_axis[(i + n - 1) % n]).expect("a run");
+            let first_off = (0..n)
+                .find(|&i| !on_axis[i] && on_axis[(i + n - 1) % n])
+                .expect("a run");
             let mut half = vec![poly[(first_off + n - 1) % n]];
             let mut i = first_off;
             while !on_axis[i] {
@@ -138,7 +143,12 @@ pub(super) fn spun_profile<K: Kernel>(
             }
             half.push(poly[i]);
             let mut outline: Vec<[f64; 2]> = half.iter().map(|p| to_sketch(*p, 1.0)).collect();
-            outline.extend(half[1..half.len() - 1].iter().rev().map(|p| to_sketch(*p, -1.0)));
+            outline.extend(
+                half[1..half.len() - 1]
+                    .iter()
+                    .rev()
+                    .map(|p| to_sketch(*p, -1.0)),
+            );
             outlines.push(outline);
         } else {
             outlines.push(poly.iter().map(|p| to_sketch(*p, 1.0)).collect());
@@ -176,7 +186,11 @@ pub(super) fn spun_profile<K: Kernel>(
         _ => None,
     };
     let mut value = report_json(&report, def);
-    value["made"] = json!(made.iter().map(|id: &EntityUid| id.curve_name()).collect::<Vec<_>>());
+    value["made"] = json!(
+        made.iter()
+            .map(|id: &EntityUid| id.curve_name())
+            .collect::<Vec<_>>()
+    );
     value["loops"] = json!(count);
     Ok(value)
 }

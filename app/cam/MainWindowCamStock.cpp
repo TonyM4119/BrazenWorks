@@ -11,6 +11,7 @@
 // Messages a person sees say what is wrong in words; the log lines carry
 // the numbers UI tests read.
 #include "../MainWindow.hpp"
+#include "../framework/LengthUnits.hpp"
 #include "../framework/Json.hpp"
 
 #include <algorithm>
@@ -156,11 +157,11 @@ void MainWindow::loadCamStock(int setup, const QString& name, const cam::WorkFra
                                .arg(cam::shortNumber(liveLeft), cam::shortNumber(gouge))
                                .arg(liveCuts.size());
       const QString cut = gouge > 0.0 ? tr("They cut into the part.") : tr("They cut nothing of the part.");
-      liveSummary << (sub     ? tr("The live tools on the sub-spindle: at most %1 mm left over the part's back. %2")
-                      : face  ? tr("The live tools on the face: at most %1 mm left over the part. %2")
-                      : plane ? tr("The live tools on a plane: at most %1 mm left over the part. %2")
-                              : tr("The live tools on the diameter: at most %1 mm left over the part. %2"))
-                         .arg(cam::shortNumber(liveLeft), cut);
+      liveSummary << (sub     ? tr("The live tools on the sub-spindle: at most %1 left over the part's back. %2")
+                      : face  ? tr("The live tools on the face: at most %1 left over the part. %2")
+                      : plane ? tr("The live tools on a plane: at most %1 left over the part. %2")
+                              : tr("The live tools on the diameter: at most %1 left over the part. %2"))
+                         .arg(shownLength(cam::shortNumber(liveLeft)), cut);
       for (const QJsonValue& liveCut : liveCuts) {
         cuts.append(liveCut);
       }
@@ -181,7 +182,7 @@ void MainWindow::loadCamStock(int setup, const QString& name, const cam::WorkFra
     }
     if (m_camSimulate != nullptr) {
       const QString cut = gouges > 0 ? tr("The tools cut into the part.") : tr("No tool cuts into the part.");
-      QString summary = tr("The turned part: at most %1 mm of material left over it. %2").arg(cam::shortNumber(left), cut);
+      QString summary = tr("The turned part: at most %1 of material left over it. %2").arg(shownLength(cam::shortNumber(left)), cut);
       for (const QString& line : std::as_const(liveSummary)) {
         summary += QLatin1Char(' ') + line;
       }
@@ -194,9 +195,9 @@ void MainWindow::loadCamStock(int setup, const QString& name, const cam::WorkFra
                                          static_cast<int>(turretHits.size()));
       }
       if (!cubes.empty()) {
-        summary += QLatin1Char(' ') + tr("In 3D: %1 mm³ left over the part, %2 mm³ of it cut away.")
-                                          .arg(cam::shortNumber(solid.value(QStringLiteral("left")).toDouble()),
-                                               cam::shortNumber(solid.value(QStringLiteral("gouge")).toDouble()));
+        summary += QLatin1Char(' ') + tr("In 3D: %1 left over the part, %2 of it cut away.")
+                                          .arg(shownVolume(cam::shortNumber(solid.value(QStringLiteral("left")).toDouble())),
+                                               shownVolume(cam::shortNumber(solid.value(QStringLiteral("gouge")).toDouble())));
       }
       m_camSimulate->setRemaining(summary, {});
     }

@@ -2256,6 +2256,8 @@ target_sources(mitcad PRIVATE files/SaveComponentTarget.cpp files/SaveComponentT
 # defaults in the design's unit"): commands' length defaults as a sensible
 # value of the unit, the Browser's sheet-rules row and Measure's values.
 target_sources(mitcad PRIVATE framework/LengthUnits.cpp framework/LengthUnits.hpp)
+# PureCAD: dialog length fields in the design's unit.
+target_sources(mitcad PRIVATE framework/LengthSpinBox.cpp framework/LengthSpinBox.hpp)
 
 # Multiple documents in one process, presented as windows or document tabs
 # (mitcad#1172). Each MainWindow retains its own DocumentSession.

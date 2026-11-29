@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "ModelMessages.hpp"
+#include "LengthUnits.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -250,7 +251,16 @@ QString fillTemplate(const QString& text, const QStringList& values) {
   return out;
 }
 
-QString modelMessage(const QString& english) {
+namespace {
+QString translatedModelMessage(const QString& english);
+} // namespace
+
+// PureCAD: the model writes lengths in mm; shown in the design's unit
+// (shownLengthsInText, LengthUnits.hpp).
+QString modelMessage(const QString& english) { return shownLengthsInText(translatedModelMessage(english)); }
+
+namespace {
+QString translatedModelMessage(const QString& english) {
   if (english.isEmpty() || interfaceLanguage() == QLatin1String("en")) {
     return english;
   }
@@ -301,6 +311,7 @@ QString modelMessage(const QString& english) {
   }
   return shown;
 }
+} // namespace
 
 QString modelMessage(const char* english) { return modelMessage(QString::fromUtf8(english ? english : "")); }
 

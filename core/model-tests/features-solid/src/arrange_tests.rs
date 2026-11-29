@@ -42,8 +42,11 @@ fn four_boxes_lie_on_the_plane_side_by_side() {
     let mut doc = Document::new(MockKernel::default());
     // Up in the air and off to one side.
     let body = add_box(&mut doc, [50.0, 40.0], [10.0, 10.0, 5.0]);
-    command(&mut doc, json!({"cmd": "add_feature", "def": {"type": "move", "bodies": [body],
-        "transform": {"type": "translate_xyz", "x": 0, "y": 0, "z": 30}}}));
+    command(
+        &mut doc,
+        json!({"cmd": "add_feature", "def": {"type": "move", "bodies": [body],
+        "transform": {"type": "translate_xyz", "x": 0, "y": 0, "z": 30}}}),
+    );
     let added = command(
         &mut doc,
         json!({"cmd": "add_feature", "def": {"type": "arrange",
@@ -60,12 +63,16 @@ fn four_boxes_lie_on_the_plane_side_by_side() {
         assert!(min[2].abs() < 1e-6, "{uid} rests on the plane: {min:?}");
         assert!((max[2] - 5.0).abs() < 1e-6, "{uid}: {max:?}");
         for axis in 0..2 {
-            assert!(min[axis] > -1e-6 && max[axis] < 25.0 + 1e-6, "{uid} inside: {min:?} {max:?}");
+            assert!(
+                min[axis] > -1e-6 && max[axis] < 25.0 + 1e-6,
+                "{uid} inside: {min:?} {max:?}"
+            );
         }
     }
     for (i, a) in boxes.iter().enumerate() {
         for b in &boxes[..i] {
-            let apart = (0..2).any(|k| a.1[k] >= b.2[k] + 1.0 - 1e-3 || b.1[k] >= a.2[k] + 1.0 - 1e-3);
+            let apart =
+                (0..2).any(|k| a.1[k] >= b.2[k] + 1.0 - 1e-3 || b.1[k] >= a.2[k] + 1.0 - 1e-3);
             assert!(apart, "{} and {} keep the spacing: {a:?} {b:?}", a.0, b.0);
         }
     }
@@ -114,7 +121,10 @@ fn components_are_arranged_by_moving_their_occurrences() {
         let made = command(&mut doc, json!({"cmd": "create_component", "name": name}));
         occurrences.push(made["occurrence"].as_str().unwrap().to_owned());
         add_box(&mut doc, [100.0, 100.0], [10.0, 10.0, 5.0]);
-        command(&mut doc, json!({"cmd": "activate_component", "component": "C0"}));
+        command(
+            &mut doc,
+            json!({"cmd": "activate_component", "component": "C0"}),
+        );
     }
     let added = command(
         &mut doc,
@@ -131,19 +141,27 @@ fn components_are_arranged_by_moving_their_occurrences() {
     let mut lows = Vec::new();
     for o in components["occurrences"].as_array().unwrap() {
         let world = &o["world"];
-        let low = [100.0 + world[0][3].as_f64().unwrap(), 100.0 + world[1][3].as_f64().unwrap()];
+        let low = [
+            100.0 + world[0][3].as_f64().unwrap(),
+            100.0 + world[1][3].as_f64().unwrap(),
+        ];
         assert!(low[0] > -1e-6 && low[0] + 10.0 < 30.0 + 1e-6, "{o}");
         assert!(low[1] > -1e-6 && low[1] + 10.0 < 12.0 + 1e-6, "{o}");
         lows.push(low);
     }
     assert_eq!(lows.len(), 2);
-    assert!((lows[0][0] - lows[1][0]).abs() >= 11.0 - 1e-3, "side by side: {lows:?}");
+    assert!(
+        (lows[0][0] - lows[1][0]).abs() >= 11.0 - 1e-3,
+        "side by side: {lows:?}"
+    );
     // Copies of a component are refused in words.
     let refused = doc
-        .command(&json!({"cmd": "add_feature", "def": {"type": "arrange",
+        .command(
+            &json!({"cmd": "add_feature", "def": {"type": "arrange",
             "objects": [{"occurrence": occurrences[0], "quantity": 2}],
             "envelopes": [{"type": "plane", "plane": "xy", "width": 30, "height": 12}]}})
-        .to_string())
+            .to_string(),
+        )
         .map(|r| r.to_string())
         .unwrap_or_else(|e| e.to_string());
     assert!(refused.contains("copy the component"), "{refused}");

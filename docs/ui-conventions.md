@@ -1860,6 +1860,20 @@ tools on a right drag of the SolidWorks mapping; the quick menu is a small
 rounded bar of up to six enabled commands beside the cursor after a
 selection, gone after a few seconds, a click elsewhere or a command.
 
+## 18d. Lengths in the design's unit (fork)
+
+Text the app shows (messages, notes, tooltips, list columns, dialog fields)
+writes lengths, areas and volumes in the active design's unit, not always
+in mm: `shownLength`, `shownArea`, `shownVolume` and `shownLengthNumber`
+(`app/framework/LengthUnits.hpp`) in texts, `LengthSpinBox` for a dialog's
+length field (its `value()` stays in mm), and the model's messages through
+`modelMessage`, which rewrites their mm lengths. A design in mm shows
+exactly what it showed before. `tools/check-shown-units.sh` (the check
+script's `units` step) refuses a new `"%1 mm"` in a `tr()` text. Kept in
+mm on purpose: 3D printing's nozzle sizes, purge volumes and slicer
+settings, a camera's focal length, Preferences (not a design's), and
+drawings, which have their own units.
+
 ## 19. What not to do
 
 - Two texts for one control by default (a label beside a button that

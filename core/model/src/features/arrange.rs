@@ -235,11 +235,7 @@ fn mul(a: &M3, b: &M3) -> M3 {
 }
 
 fn apply(m: &M3, p: Vec3) -> Vec3 {
-    [
-        dot(m[0], p),
-        dot(m[1], p),
-        dot(m[2], p),
-    ]
+    [dot(m[0], p), dot(m[1], p), dot(m[2], p)]
 }
 
 const IDENTITY: M3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
@@ -253,19 +249,47 @@ fn turning(from: Vec3, to: Vec3) -> M3 {
     }
     if c < -1.0 + 1e-12 {
         // Half a turn about any axis square to `from`.
-        let helper = if from[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+        let helper = if from[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
         let a = unit(cross(from, helper));
         return [
-            [2.0 * a[0] * a[0] - 1.0, 2.0 * a[0] * a[1], 2.0 * a[0] * a[2]],
-            [2.0 * a[1] * a[0], 2.0 * a[1] * a[1] - 1.0, 2.0 * a[1] * a[2]],
-            [2.0 * a[2] * a[0], 2.0 * a[2] * a[1], 2.0 * a[2] * a[2] - 1.0],
+            [
+                2.0 * a[0] * a[0] - 1.0,
+                2.0 * a[0] * a[1],
+                2.0 * a[0] * a[2],
+            ],
+            [
+                2.0 * a[1] * a[0],
+                2.0 * a[1] * a[1] - 1.0,
+                2.0 * a[1] * a[2],
+            ],
+            [
+                2.0 * a[2] * a[0],
+                2.0 * a[2] * a[1],
+                2.0 * a[2] * a[2] - 1.0,
+            ],
         ];
     }
     let k = 1.0 / (1.0 + c);
     [
-        [v[0] * v[0] * k + c, v[0] * v[1] * k - v[2], v[0] * v[2] * k + v[1]],
-        [v[1] * v[0] * k + v[2], v[1] * v[1] * k + c, v[1] * v[2] * k - v[0]],
-        [v[2] * v[0] * k - v[1], v[2] * v[1] * k + v[0], v[2] * v[2] * k + c],
+        [
+            v[0] * v[0] * k + c,
+            v[0] * v[1] * k - v[2],
+            v[0] * v[2] * k + v[1],
+        ],
+        [
+            v[1] * v[0] * k + v[2],
+            v[1] * v[1] * k + c,
+            v[1] * v[2] * k - v[0],
+        ],
+        [
+            v[2] * v[0] * k - v[1],
+            v[2] * v[1] * k + v[0],
+            v[2] * v[2] * k + c,
+        ],
     ]
 }
 
@@ -311,7 +335,8 @@ impl FeatureInfo for ArrangeDef {
                     ctx.body(body)?;
                 }
                 (None, Some(_)) => {
-                    if object.quantity != 1 || object.filler || self.copies || object.face.is_some() {
+                    if object.quantity != 1 || object.filler || self.copies || object.face.is_some()
+                    {
                         return Err("a component is arranged as itself: one of it, no filler, no copies and no \
                                     face laid down (copy the component to arrange more of it)"
                             .to_owned());
@@ -341,7 +366,10 @@ impl FeatureInfo for ArrangeDef {
                 } => {
                     plane.check(ctx, Want::Plane)?;
                     if !(*width > 0.0 && *height > 0.0 && width.is_finite() && height.is_finite()) {
-                        return Err("a plane's arranging area needs a width and a height above zero".to_owned());
+                        return Err(
+                            "a plane's arranging area needs a width and a height above zero"
+                                .to_owned(),
+                        );
                     }
                 }
                 ArrangeEnvelope::Face { face } => face.check(ctx, Want::Plane)?,
@@ -360,7 +388,10 @@ impl FeatureInfo for ArrangeDef {
 
 impl ArrangeDef {
     /// Each envelope's frame and its shape in that frame.
-    fn envelopes<K: Kernel>(&self, ctx: &mut EvalContext<'_, K>) -> Result<Vec<(Frame, Shape2)>, String> {
+    fn envelopes<K: Kernel>(
+        &self,
+        ctx: &mut EvalContext<'_, K>,
+    ) -> Result<Vec<(Frame, Shape2)>, String> {
         let mut out = Vec::new();
         for envelope in &self.envelopes {
             out.push(match envelope {
@@ -372,11 +403,19 @@ impl ArrangeDef {
                     let p = resolve_plane(&mut *ctx, plane)?;
                     let f = Frame::of(p.origin, p.x_axis, p.y_axis, self.flip);
                     let far = if self.flip { -*height } else { *height };
-                    (f, Shape2::rectangle([0.0, far.min(0.0)], [*width, far.max(0.0)]))
+                    (
+                        f,
+                        Shape2::rectangle([0.0, far.min(0.0)], [*width, far.max(0.0)]),
+                    )
                 }
                 ArrangeEnvelope::Sketch { sketch } => {
                     let out = ctx.sketch(*sketch)?;
-                    let f = Frame::of(out.frame.origin, out.frame.x_axis, out.frame.y_axis, self.flip);
+                    let f = Frame::of(
+                        out.frame.origin,
+                        out.frame.x_axis,
+                        out.frame.y_axis,
+                        self.flip,
+                    );
                     let set = out.outline_set();
                     let mut polygons = Vec::new();
                     for &i in &set.regions {
@@ -415,7 +454,8 @@ impl ArrangeDef {
                     let index = faces
                         .iter()
                         .position(|info| info.names.contains(&wanted))
-                        .ok_or("the arranging face is not on its body")? as u32;
+                        .ok_or("the arranging face is not on its body")?
+                        as u32;
                     let mesh = ctx
                         .kernel
                         .triangle_mesh_faces(&shape, &tolerance())
@@ -507,7 +547,10 @@ impl<K: Kernel> Evaluate<K> for ArrangeDef {
                         triangles.extend(mesh.triangles.iter().map(|t| t.map(|i| i + base_index)));
                     }
                     if triangles.is_empty() {
-                        return Err(format!("{} has no bodies to arrange", ctx.env.assembly.name(component)));
+                        return Err(format!(
+                            "{} has no bodies to arrange",
+                            ctx.env.assembly.name(component)
+                        ));
                     }
                     (None, Some((occurrence, placement)), vertices, triangles)
                 }

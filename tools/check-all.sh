@@ -547,7 +547,7 @@ unset MITCAD_UI_VISIBLE
 
 wanted() {
   if [ "$DRY" = 1 ]; then
-    case $1 in configure | build | fmt | clippy | deps | guide | root-compile) return 1 ;; esac
+    case $1 in configure | build | fmt | clippy | deps | units | guide | root-compile) return 1 ;; esac
   fi
   [ -z "$ONLY" ] || [[ ",$ONLY," == *",$1,"* ]]
 }
@@ -1181,6 +1181,10 @@ lint() {
   fi
   if wanted deps; then
     step deps tools/check-dependencies.sh
+  fi
+  # PureCAD: lengths in shown text in the design's unit.
+  if wanted units; then
+    step units tools/check-shown-units.sh
   fi
   # The user guide's table of contents against its headings (mitcad#1032):
   # the script's self-test, then the guide.

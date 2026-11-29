@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "build/TimberOpenings.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -211,7 +212,7 @@ QStringList openingProblems(const std::vector<OpeningRow>& rows, const WallSize&
     } else if (row.kind == OpeningRow::Kind::Window && !(row.sill > kEps)) {
       problem = QObject::tr("a window needs its sill (a door has none)");
     } else if (o < -kEps || (known(wall.length) && o + row.width > wall.length + kEps)) {
-      problem = known(wall.length) ? QObject::tr("outside the wall (%1 mm long)").arg(mm(wall.length))
+      problem = known(wall.length) ? QObject::tr("outside the wall (%1 long)").arg(shownLength(mm(wall.length)))
                                    : QObject::tr("outside the wall");
     } else if (known(ts) && known(wall.length) &&
                (o - side < ts - kEps || o + row.width + side > wall.length - ts + kEps)) {
@@ -232,10 +233,10 @@ QStringList openingProblems(const std::vector<OpeningRow>& rows, const WallSize&
       const double zt = wall.height - wall.topPlates * ts;
       const double sill = row.kind == OpeningRow::Kind::Window ? row.sill : 0.0;
       if (sill + row.height + headerDepth > zt + kEps) {
-        problem = QObject::tr("its header reaches %1 mm, above the top plate at %2 mm")
-                      .arg(mm(sill + row.height + headerDepth), mm(zt));
+        problem = QObject::tr("its header reaches %1, above the top plate at %2")
+                      .arg(shownLength(mm(sill + row.height + headerDepth)), shownLength(mm(zt)));
       } else if (row.kind == OpeningRow::Kind::Window && sill - ts < zb - kEps) {
-        problem = QObject::tr("its sill is below the top of the bottom plate (%1 mm)").arg(mm(zb + ts));
+        problem = QObject::tr("its sill is below the top of the bottom plate (%1)").arg(shownLength(mm(zb + ts)));
       }
     }
     zones.emplace_back(lo, hi);
@@ -254,7 +255,7 @@ QStringList floorOpeningProblems(const std::vector<OpeningRow>& rows, double len
       problem = QObject::tr("its offsets are from the floor's corner: not negative");
     } else if ((known(length) && row.offset + row.width > length + kEps) ||
                (known(width) && row.across + row.height > width + kEps)) {
-      problem = known(length) && known(width) ? QObject::tr("outside the floor (%1 × %2 mm)").arg(mm(length), mm(width))
+      problem = known(length) && known(width) ? QObject::tr("outside the floor (%1 × %2)").arg(shownLengthNumber(length, 'f', 0), shownLength(mm(width)))
                                               : QObject::tr("outside the floor");
     }
     problems << problem;

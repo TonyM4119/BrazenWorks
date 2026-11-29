@@ -51,6 +51,36 @@ QString rememberedLengthText(const QString& text, const QString& unit);
 QString lengthInUnit(double millimetres, const QString& unit);
 QString areaInUnit(double squareMillimetres, const QString& unit);
 QString volumeInUnit(double cubicMillimetres, const QString& unit);
+// PureCAD: lengths, areas and volumes in the text the app shows (messages,
+// notes, labels), in the active design's unit. Each window sets its
+// design's unit when it refreshes or becomes active (setShownLengthUnit);
+// "mm" until one does. In a design in mm a value is written as before,
+// QString::number(value, format, precision) and the mm suffix given ("mm",
+// "mm²", "mm2"), so those texts do not change; in any other unit as
+// lengthInUnit, areaInUnit and volumeInUnit write it ("0.25 in").
+void setShownLengthUnit(const QString& unit);
+QString shownLengthUnit();
+QString shownLength(double millimetres, char format = 'g', int precision = 6);
+QString shownArea(double squareMillimetres, char format = 'g', int precision = 6,
+                  const QString& mmSuffix = QStringLiteral("mm\u00b2"));
+QString shownVolume(double cubicMillimetres, char format = 'g', int precision = 6,
+                    const QString& mmSuffix = QStringLiteral("mm\u00b3"));
+// The same for a number already written (a value as a command panel or the
+// model formats it, in mm): as it is with the mm suffix in a design in mm.
+QString shownLength(const QString& millimetres);
+QString shownArea(const QString& squareMillimetres, char format = 'g', int precision = 6,
+                  const QString& mmSuffix = QStringLiteral("mm\u00b2"));
+QString shownVolume(const QString& cubicMillimetres, char format = 'g', int precision = 6,
+                    const QString& mmSuffix = QStringLiteral("mm\u00b3"));
+// A text with lengths written in mm ("the depth 12.5 mm reaches", "an area
+// of 40 mm²"), as the model writes its messages: each such number and unit
+// in the shown unit; unchanged in a design in mm.
+QString shownLengthsInText(const QString& text);
+// A length without its unit in the shown unit, and the unit's name: for a
+// text that puts the unit after several numbers ("%1 × %2 mm").
+QString shownLengthNumber(double millimetres, char format = 'g', int precision = 6);
+QString shownLengthUnitName();
+
 // A coordinate in the design's unit without the unit ("0.5"), for points.
 QString coordinateInUnit(double millimetres, const QString& unit);
 

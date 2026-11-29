@@ -98,7 +98,9 @@ impl Rotations {
             Rotations::Quarter => 4,
             Rotations::All => 24,
         };
-        (0..steps).map(|i| 2.0 * PI * i as f64 / steps as f64).collect()
+        (0..steps)
+            .map(|i| 2.0 * PI * i as f64 / steps as f64)
+            .collect()
     }
 }
 
@@ -219,7 +221,11 @@ impl Grid {
                     .map(|(a, b)| a[0] + (cy - a[1]) / (b[1] - a[1]) * (b[0] - a[0]))
                     .collect();
                 xs.sort_by(f64::total_cmp);
-                let pairs = if even_odd { xs.len() / 2 } else { xs.len().min(2) / 2 };
+                let pairs = if even_odd {
+                    xs.len() / 2
+                } else {
+                    xs.len().min(2) / 2
+                };
                 for k in 0..pairs {
                     let (x0, x1) = (xs[2 * k], xs[2 * k + 1]);
                     let from = ((x0 - low[0]) / cell - 0.5).ceil().max(0.0) as usize;
@@ -341,7 +347,10 @@ impl Grid {
                 if (bits << shift) & own[word + i] != 0 {
                     return true;
                 }
-                if shift > 0 && word + i + 1 < self.words && (bits >> (64 - shift)) & own[word + i + 1] != 0 {
+                if shift > 0
+                    && word + i + 1 < self.words
+                    && (bits >> (64 - shift)) & own[word + i + 1] != 0
+                {
                     return true;
                 }
             }
@@ -469,9 +478,7 @@ pub fn arrange(items: &[Item], envelopes: &[Shape2], options: &Options) -> Resul
     // One cell size for every envelope.
     let mut longest: f64 = 0.0;
     for e in envelopes {
-        let (lo, hi) = e
-            .bounds()
-            .ok_or("an envelope has no area to arrange in")?;
+        let (lo, hi) = e.bounds().ok_or("an envelope has no area to arrange in")?;
         longest = longest.max(hi[0] - lo[0]).max(hi[1] - lo[1]);
     }
     if !(longest > 0.0) {
@@ -546,7 +553,11 @@ pub fn arrange(items: &[Item], envelopes: &[Shape2], options: &Options) -> Resul
         if turns.is_empty() {
             return Err(format!("object {} has no footprint on the plane", i + 1));
         }
-        let wanted = if item.filler { MAX_FILLERS } else { item.quantity };
+        let wanted = if item.filler {
+            MAX_FILLERS
+        } else {
+            item.quantity
+        };
         let mut copy = 0;
         while copy < wanted {
             let Some((s, t, gx, gy)) = place(&sheets, &turns) else {
@@ -680,7 +691,10 @@ mod tests {
         assert_eq!(layout.left_out, vec![0]);
         for c in corners(&items, &layout) {
             for p in c {
-                assert!((-0.1..=20.1).contains(&p[0]) && (-0.1..=20.1).contains(&p[1]), "{p:?}");
+                assert!(
+                    (-0.1..=20.1).contains(&p[0]) && (-0.1..=20.1).contains(&p[1]),
+                    "{p:?}"
+                );
             }
         }
         assert!(layout.used > 0.95, "{}", layout.used);
@@ -721,8 +735,20 @@ mod tests {
             ..options()
         };
         // 1 + 10 + 2 + 10 + 1 = 24: four fit in 24, not in 22.
-        assert_eq!(arrange(&items, &[square(24.5)], &spaced).unwrap().placements.len(), 4);
-        assert_eq!(arrange(&items, &[square(22.0)], &spaced).unwrap().placements.len(), 1);
+        assert_eq!(
+            arrange(&items, &[square(24.5)], &spaced)
+                .unwrap()
+                .placements
+                .len(),
+            4
+        );
+        assert_eq!(
+            arrange(&items, &[square(22.0)], &spaced)
+                .unwrap()
+                .placements
+                .len(),
+            1
+        );
     }
 
     #[test]
@@ -746,10 +772,17 @@ mod tests {
             grain: Some(Grain::X),
             ..options()
         };
-        assert_eq!(arrange(&items, &[Shape2::rectangle([0.0, 0.0], [32.0, 11.0])], &grained)
+        assert_eq!(
+            arrange(
+                &items,
+                &[Shape2::rectangle([0.0, 0.0], [32.0, 11.0])],
+                &grained
+            )
             .unwrap()
             .placements
-            .len(), 0);
+            .len(),
+            0
+        );
     }
 
     #[test]
@@ -779,12 +812,21 @@ mod tests {
             },
         ];
         let sheet = Shape2::rectangle([0.0, 0.0], [31.0, 31.0]);
-        assert_eq!(arrange(&items, &[sheet.clone()], &options()).unwrap().placements.len(), 1);
+        assert_eq!(
+            arrange(&items, &[sheet.clone()], &options())
+                .unwrap()
+                .placements
+                .len(),
+            1
+        );
         let inside = Options {
             part_in_part: true,
             ..options()
         };
-        assert_eq!(arrange(&items, &[sheet], &inside).unwrap().placements.len(), 2);
+        assert_eq!(
+            arrange(&items, &[sheet], &inside).unwrap().placements.len(),
+            2
+        );
     }
 
     #[test]

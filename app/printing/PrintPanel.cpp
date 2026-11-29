@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "PrintPanel.hpp"
+#include "../framework/LengthUnits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -164,11 +165,11 @@ void PrintPanel::refresh(bool remake) {
   } else if (pages == 1) {
     m_pages->setText(tr("1 page"));
   } else {
-    m_pages->setText(tr("%1 pages: %2 × %3 (rows × columns), overlapping by %4 mm")
+    m_pages->setText(tr("%1 pages: %2 × %3 (rows × columns), overlapping by %4")
                          .arg(pages)
                          .arg(m_plan.rows)
                          .arg(m_plan.columns)
-                         .arg(number(m_plan.overlap)));
+                         .arg(shownLength(number(m_plan.overlap))));
   }
   if (m_opened && summary() != m_logged) {
     m_logged = summary();
